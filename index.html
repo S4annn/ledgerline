@@ -195,7 +195,7 @@ footer{border-top:2px solid var(--ink);padding:16px 30px 40px;color:var(--muted)
 <div class="shell">
 <aside class="rail">
   <a class="brand" href="#pasar">Ledger<span class="hl">line</span><small>papan harga · buku kas · ruang latihan</small></a>
-  <div class="clock"><span id="clk">--:--:--</span><small>WIB · pasar simulasi 24 jam</small></div>
+  <div class="clock"><span id="clk">--:--:--</span><small id="srcSm">WIB · pasar simulasi 24 jam</small></div>
   <nav id="nav" aria-label="Menu utama">
     <a href="#pasar" data-v="pasar">Pasar<kbd>1</kbd></a><a href="#portofolio" data-v="portofolio">Portofolio<kbd>2</kbd></a><a href="#simulator" data-v="simulator">Simulator<kbd>3</kbd></a><a href="#lab" data-v="lab">Lab<kbd>4</kbd></a><a href="#kalkulator" data-v="kalkulator">Kalkulator<kbd>5</kbd></a><a href="#belajar" data-v="belajar">Belajar<kbd>6</kbd></a><a href="#tentang" data-v="tentang">Tentang<kbd>7</kbd></a>
   </nav>
@@ -210,7 +210,7 @@ footer{border-top:2px solid var(--ink);padding:16px 30px 40px;color:var(--muted)
   <main>
     <section id="v-pasar" hidden></section><section id="v-portofolio" hidden></section><section id="v-simulator" hidden></section><section id="v-lab" hidden></section><section id="v-kalkulator" hidden></section><section id="v-belajar" hidden></section><section id="v-tentang" hidden></section>
   </main>
-  <footer>Semua harga di Ledgerline adalah data simulasi yang dibuat di browser, bukan harga pasar. Tidak ada uang sungguhan, dan isi halaman ini bukan saran keuangan.</footer>
+  <footer id="ftr">Semua harga di Ledgerline adalah data simulasi yang dibuat di browser, bukan harga pasar. Tidak ada uang sungguhan, dan isi halaman ini bukan saran keuangan.</footer>
 </div>
 </div>
 <div class="pal" id="pal" data-act="pal-close" hidden role="dialog" aria-modal="true" aria-label="Pencarian cepat"><div class="palbox"><input id="pal-q" type="text" placeholder="Ketik nama aset atau perintah" autocomplete="off" aria-label="Cari"><ul id="pal-l"></ul><div class="sub">↑ ↓ pilih · Enter jalankan · Esc tutup</div></div></div>
@@ -234,7 +234,8 @@ function armed(el){if(el.dataset.arm==='1')return true;el.dataset.arm='1';const 
 const vh=(a,hl,b,lead)=>`<div class="vh"><h1>${a} <span class="hl">${hl}</span>${b?' '+b:''}</h1><p>${lead}</p></div>`;
 
 /* ---------- mata uang ---------- */
-const RATE=16200,START_USD=6250,FEE=0.001;
+let RATE=16200;const START_USD=6250,FEE=0.001;
+const NET={mode:'sim',last:0,book:{},err:false};
 let CUR=store.get('cur','IDR');
 const toDisp=u=>CUR==='IDR'?u*RATE:u,toUsd=v=>CUR==='IDR'?v/RATE:v;
 function money(u,sign){const v=toDisp(u),a=Math.abs(v);let d;if(CUR==='IDR')d=a<1000?2:0;else d=a>=100?2:a>=1?3:5;const s=v<0?'−':(sign&&v>0?'+':'');return s+(CUR==='IDR'?'Rp':'$')+nf(a,d)}
@@ -257,6 +258,9 @@ const ASSETS=[
  {id:'DOT',name:'Polkadot',cat:'Layer 1',p:7,vol:.010,beta:1.1,cap:11,seed:101},
  {id:'XAU',name:'Emas (per gram)',cat:'Komoditas',p:88,vol:.0015,beta:.05,cap:0,seed:113}
 ];
+const SYM={BTC:'BTCUSDT',ETH:'ETHUSDT',BNB:'BNBUSDT',SOL:'SOLUSDT',XRP:'XRPUSDT',DOGE:'DOGEUSDT',ADA:'ADAUSDT',AVAX:'AVAXUSDT',LINK:'LINKUSDT',DOT:'DOTUSDT',XAU:'PAXGUSDT'};
+const SUP={BTC:20.1e6,ETH:120.7e6,BNB:140e6,SOL:600e6,XRP:60e9,DOGE:150e9,ADA:36e9,AVAX:420e6,LINK:650e6,DOT:1.6e9};
+ASSETS.forEach(a=>{a.sym=SYM[a.id];a.sup=SUP[a.id]||0;a.k=a.id==='XAU'?1/31.1035:1});
 const CATS=['Semua',...new Set(ASSETS.map(a=>a.cat))];
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
@@ -266,7 +270,7 @@ const A={};
 ASSETS.forEach(a=>{a.s=walk(a,2160,a.seed,1,true);a.live=walk(a,120,a.seed*7,.18,false);a.price=a.s[a.s.length-1];A[a.id]=a});
 const chg=(a,h)=>a.price/a.s[a.s.length-1-h]-1;
 const vol=(a,h)=>{const s=a.s.slice(-h-1),r=[];for(let i=1;i<s.length;i++)r.push(Math.log(s[i]/s[i-1]));const m=avg(r);return Math.sqrt(avg(r.map(x=>(x-m)*(x-m))))};
-const capNow=a=>a.cap*1e9*(a.price/a.p);
+const capNow=a=>a.sup?a.sup*a.price:a.cap*1e9*(a.price/a.p);
 const wick=(a,i)=>{const h=Math.sin((a.seed*131+i)*12.9898)*43758.5453;return h-Math.floor(h)};
 function sma(d,p){const o=[];let s=0;d.forEach((v,i)=>{s+=v;if(i>=p)s-=d[i-p];o.push(i>=p-1?s/p:null)});return o}
 function rsi(d,p=14){const o=Array(d.length).fill(null);if(d.length<=p)return o;let g=0,l=0;for(let i=1;i<=p;i++){const c=d[i]-d[i-1];c>=0?g+=c:l-=c}g/=p;l/=p;o[p]=100-100/(1+(l===0?1e9:g/l));for(let i=p+1;i<d.length;i++){const c=d[i]-d[i-1];g=(g*(p-1)+Math.max(c,0))/p;l=(l*(p-1)+Math.max(-c,0))/p;o[i]=100-100/(1+(l===0?1e9:g/l))}return o}
@@ -355,13 +359,14 @@ const agoH=k=>k<=0?'sekarang':k<48?k+' j lalu':Math.round(k/24)+' hr lalu';
 function xlTf(i,n){const k=n-1-i;if(S.tf==='LIVE')return k===0?'sekarang':'−'+Math.round(k*1.5)+' d';return agoH(k)}
 function makeCandles(a){const [g,cnt]=CG[S.tf],s=a.s,n=s.length,out=[];
   for(let k=cnt-1;k>=0;k--){const end=n-k*g,start=end-g,grp=s.slice(start,end),open=s[start-1]!==undefined?s[start-1]:grp[0],close=grp[grp.length-1];
+    if(a.hi){out.push({o:open,h:Math.max(...a.hi.slice(start,end)),l:Math.min(...a.lo.slice(start,end)),c:close,v:sum(a.qv.slice(start,end))});continue}
     const hi=Math.max(open,...grp)*(1+wick(a,start)*a.vol*.9),lo=Math.min(open,...grp)*(1-wick(a,start+7)*a.vol*.9),mv=Math.abs(close/open-1)/(a.vol*Math.sqrt(g));
     out.push({o:open,h:hi,l:lo,c:close,v:.3+mv*.5+wick(a,start+3)*.6})}
   return out}
 let pasarBuilt=false;
 function renderPasar(force){
   if(pasarBuilt&&!force){fillAll();return}pasarBuilt=true;
-  $('#v-pasar').innerHTML=`${vh('Papan','harga','','Sebelas aset dalam satu layar. Harga simulasi bergerak tiap 1,5 detik, jadi semua fitur bisa dicoba tanpa risiko.')}
+  $('#v-pasar').innerHTML=`${vh('Papan','harga','',introTxt())}
   <div class="top2"><div class="board"><div class="bhead"><span>PAPAN HARGA</span><span>● LIVE</span></div>${BOARD.map(id=>`<button class="brow" data-act="sel" data-id="${id}"><span class="bsym">${id}</span><span class="bpx" data-flip="${id}"></span><span class="bch num" data-c24="${id}"></span></button>`).join('')}</div>
   <div><div class="sh"><h3>Ringkasan otomatis</h3><span class="sub">dihitung dari data di halaman</span></div><div class="briefbox"><div id="brief"></div><div class="gaugebox" id="gaugebox"></div></div></div></div>
   <div class="sec"><div class="sh"><h3>Peta pasar 24 jam</h3><span class="sub">luas ≈ akar kapitalisasi · warna = perubahan harga</span></div><div class="tmap" id="heat"></div></div>
@@ -383,7 +388,12 @@ function fillTable(){const t=$('#tbl');if(!t)return;const arr=s=>S.sort===s?(S.d
   updatePrices()}
 function statsHTML(a){const d=getData(a),hi=Math.max(...d),lo=Math.min(...d);
   return `<div><span>Tertinggi periode</span><b>${money(hi)}</b></div><div><span>Terendah periode</span><b>${money(lo)}</b></div><div><span>Volatilitas / jam</span><b>${nf(vol(a,168)*100,2)}%</b></div><div><span>7 hari</span><b class="${cls(chg(a,168))}">${pct(chg(a,168))}</b></div><div><span>30 hari</span><b class="${cls(chg(a,720))}">${pct(chg(a,720))}</b></div><div><span>Kap. pasar</span><b>${a.cap?compact(capNow(a)):'—'}</b></div>`}
-function bookHTML(a){const mid=a.price,step=mid*.0006,N=6,asks=[],bids=[];
+function bookReal(a){const b=NET.mode==='live'&&NET.book[a.id];if(!b||Date.now()-b.t>20000)return null;const N=6,mid=a.price,asks=[],bids=[];let ca=0,cb=0;
+  b.asks.slice(0,N).forEach(([p,q])=>{ca+=q;asks.push({p,q,c:ca})});b.bids.slice(0,N).forEach(([p,q])=>{cb+=q;bids.push({p,q,c:cb})});
+  if(!asks.length||!bids.length)return null;const mx=Math.max(ca,cb),d=mid>10000?4:mid>500?2:mid>5?1:0,gap=(asks[0].p-bids[0].p)/mid;
+  const row=(r,s)=>`<tr class="${s}"><td class="num">${money(r.p)}</td><td class="r num">${nf(r.q,d)}</td><td class="bk"><i style="width:${(r.c/mx*100).toFixed(0)}%"></i></td></tr>`;
+  return `<table class="book"><tbody>${asks.slice().reverse().map(r=>row(r,'a')).join('')}<tr class="mid"><td colspan="3" class="num">${money(mid)} <span class="sub">selisih ${nf(gap*100,3)}%</span></td></tr>${bids.map(r=>row(r,'b')).join('')}</tbody></table>`}
+function bookHTML(a){const rl=bookReal(a);if(rl)return rl;const mid=a.price,step=mid*.0006,N=6,asks=[],bids=[];
   const sz=(sd,i)=>{const x=Math.sin((a.seed*17+i*31+sd*7+Math.floor(tickN/3)*13)*12.9898)*43758.5453;return(4000+(x-Math.floor(x))*50000)/mid};
   let ca=0,cb=0;for(let i=0;i<N;i++){const sa=sz(1,i);ca+=sa;asks.push({p:mid+step*(i+1),q:sa,c:ca});const sb=sz(2,i);cb+=sb;bids.push({p:mid-step*(i+1),q:sb,c:cb})}
   const mx=Math.max(ca,cb),d=mid>10000?4:mid>500?2:mid>5?1:0;
@@ -396,7 +406,7 @@ function fillDetail(){const d=$('#detail');if(!d)return;const a=A[S.sel];
   <div class="tgl"><label><input type="checkbox" data-act="ind" data-v="ma" ${S.ma?'checked':''}> MA 20</label><label><input type="checkbox" data-act="ind" data-v="rsi" ${S.rsi?'checked':''}> RSI 14</label></div>
   <div class="chartbox" id="rsi" ${S.rsi?'':'hidden'}></div>
   <div class="stats" id="stats">${statsHTML(a)}</div>
-  <div class="sh2"><span>Buku order</span><span class="sub">simulasi</span></div><div id="book">${bookHTML(a)}</div>
+  <div class="sh2"><span>Buku order</span><span class="sub" id="booksub">${NET.mode==='live'?'Binance · langsung':'simulasi'}</span></div><div id="book">${bookHTML(a)}</div>
   <div class="sh2"><span>Alert harga</span></div><form class="row" data-form="alert"><input type="number" id="al-t" step="any" value="${inVal(a.price*1.05)}" aria-label="Harga target"><button class="btn primary">Pasang</button></form><ul class="list" id="al-list"></ul>`;
   updatePrices();drawDetail(true);fillAlerts()}
 function drawDetail(force){const a=A[S.sel],ch=$('#chart');if(!ch)return;const data=getData(a),col=data[data.length-1]>=data[0]?'--up':'--down';
@@ -428,7 +438,7 @@ function renderPortofolio(force){
   <div class="ledger" id="pf-sum" style="margin-top:22px"></div>
   <div class="grid2 sec"><div><div class="sh"><h3>Alokasi aset</h3></div><div id="pf-don"></div><div class="insight" id="pf-ins"></div></div>
   <div><div class="sh"><h3>Nilai 30 hari</h3><span class="sub">dengan jumlah aset saat ini</span></div><div class="chartbox" id="pf-hist"></div></div></div>
-  <div class="sec"><div class="sh"><h3>Risiko</h3><span class="sub">dihitung dari 90 hari data simulasi</span></div><div class="grid2"><div class="res" id="pf-risk"></div><div><div class="scroll"><table class="corr" id="pf-cor"></table></div><p class="sub" id="pf-cornote" style="margin-top:8px"></p></div></div></div>
+  <div class="sec"><div class="sh"><h3>Risiko</h3><span class="sub">dihitung dari 90 hari ${NET.mode==='live'?'data pasar':'data simulasi'}</span></div><div class="grid2"><div class="res" id="pf-risk"></div><div><div class="scroll"><table class="corr" id="pf-cor"></table></div><p class="sub" id="pf-cornote" style="margin-top:8px"></p></div></div></div>
   <div class="sec"><div class="sh"><h3>Posisi</h3></div><div class="scroll"><table id="pf-tbl"></table></div></div>
   <div class="grid2 sec"><div><div class="sh"><h3 id="pf-ft">Tambah posisi</h3></div>
     <form class="form" data-form="pf"><label class="f">Aset<select id="pf-a">${ASSETS.map(a=>`<option value="${a.id}">${a.id} · ${a.name}</option>`).join('')}</select></label>
@@ -560,7 +570,7 @@ function renderLab(){
     <span id="bt-ma" style="display:contents">${fld('bt-f','MA cepat (jam)',12)}${fld('bt-sl','MA lambat (jam)',48)}</span>
     <span id="bt-rsi" style="display:contents" hidden>${fld('bt-lo','Beli bila RSI di bawah',30)}${fld('bt-hi','Jual bila RSI di atas',70)}</span>
     ${fld('bt-c','Modal (Rp)',10000000)}${fld('bt-fee','Biaya per transaksi (%)',0.1)}</div>
-    <p class="sub" style="margin-top:10px">Hanya posisi beli, masuk dan keluar penuh di harga penutupan jam itu. Data memakai simulasi halaman ini. Strategi yang bagus di data lama belum tentu bagus ke depan, dan terlalu banyak dioptimalkan mudah menipu.</p></div>
+    <p class="sub" style="margin-top:10px">Hanya posisi beli, masuk dan keluar penuh di harga penutupan jam itu. Data memakai ${NET.mode==='live'?'harga per jam dari Binance (90 hari terakhir).':'simulasi halaman ini.'} Strategi yang bagus di data lama belum tentu bagus ke depan, dan terlalu banyak dioptimalkan mudah menipu.</p></div>
    <div><div class="sh"><h3>Hasil</h3></div><div id="bt-res"></div><div class="chartbox" id="bt-ch"></div><div class="scroll"><table id="bt-tr"></table></div></div></div>
   <div class="grid2 lab sec" id="mc" hidden><div><div class="sh"><h3>Proyeksi Monte Carlo</h3></div><div class="form">${fld('mc-p0','Modal awal (Rp)',10000000)}${fld('mc-pm','Setoran per bulan (Rp)',1000000)}${fld('mc-mu','Return rata-rata per tahun (%)',10)}${fld('mc-sg','Volatilitas per tahun (%)',18)}${fld('mc-y','Lama (tahun)',10,'max="40"')}${fld('mc-t','Target dana (Rp)',250000000)}</div>
     <p class="sub" style="margin-top:10px">Menjalankan 800 jalur acak dengan acuan yang sama setiap kali, jadi hasil stabil saat kamu mengubah angka. Pita gelap = 25 sampai 75 persen, pita terang = 10 sampai 90 persen.</p></div>
@@ -645,16 +655,8 @@ let tenBuilt=false;
 function renderTentang(){if(tenBuilt)return;tenBuilt=true;
   $('#v-tentang').innerHTML=`${vh('Tentang','proyek','','Satu halaman web tanpa server yang memadukan pemantau pasar, buku portofolio, simulator trading, dan laboratorium strategi.')}
   <div class="grid2 sec"><div><div class="sh"><h3>Fitur</h3></div><ul class="plain"><li>Papan harga flip, peta pasar treemap, ringkasan otomatis, dan indeks sentimen</li><li>Grafik garis dan candlestick dengan volume, MA 20, RSI 14, buku order, alert harga</li><li>Portofolio: untung rugi, alokasi, volatilitas, drawdown, VaR, matriks korelasi, rebalancing</li><li>Simulator: order market dan limit, stop loss, target profit, jurnal catatan, papan peringkat</li><li>Lab: backtest silang MA dan RSI, proyeksi Monte Carlo 800 jalur</li><li>Kalkulator, kuis, pencarian cepat Ctrl K, pintasan angka 1 sampai 7, mode IDR atau USD</li></ul></div>
-  <div><div class="sh"><h3>Teknis</h3></div><ul class="plain"><li>JavaScript tanpa framework dan tanpa library grafik; semua grafik SVG dibuat sendiri, termasuk algoritma treemap squarified</li><li>Harga simulasi: random walk dengan seed tetap dan satu faktor pasar bersama, sehingga aset punya korelasi yang masuk akal</li><li>Data pengguna di localStorage dengan penanganan error</li><li>Responsif, fokus keyboard terlihat, animasi mati bila pengguna memilih reduced motion</li></ul>
-  <h4>Menyambung ke data sungguhan</h4><p class="sub">Di halaman ini jaringan keluar diblokir, jadi harga disimulasikan. Di hosting biasa, ganti sumber harga dengan adapter seperti ini:</p>
-  <pre>async function loadPrices(ids){
-  const url = 'https://api.coingecko.com/api/v3/simple/price'
-    + '?ids=' + ids.join(',')
-    + '&amp;vs_currencies=usd&amp;include_24hr_change=true';
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('API ' + res.status);
-  return res.json();   // { bitcoin: { usd: 95000, ... } }
-}</pre><p class="sub">Simpan hasil di cache beberapa detik agar tidak melewati batas request, dan tampilkan waktu pembaruan terakhir.</p></div></div>`}
+  <div><div class="sh"><h3>Teknis</h3></div><ul class="plain"><li>JavaScript tanpa framework dan tanpa library grafik; semua grafik SVG dibuat sendiri, termasuk algoritma treemap squarified</li><li>Harga langsung dari Binance (REST untuk riwayat, WebSocket untuk harga berjalan). Bila gagal tersambung, otomatis memakai simulasi random walk dengan seed tetap</li><li>Data pengguna di localStorage dengan penanganan error</li><li>Responsif, fokus keyboard terlihat, animasi mati bila pengguna memilih reduced motion</li></ul>
+  <h4>Sumber data</h4><ul class="plain"><li>Kripto: pasangan USDT di Binance (data pasar publik, tanpa API key). Riwayat per jam 90 hari, harga berjalan lewat WebSocket, buku order dari endpoint depth.</li><li>Emas: token PAXG (1 token = 1 troy ons emas) dibagi 31,1035 untuk harga per gram. Ini pendekatan, bukan harga spot resmi.</li><li>Kurs USD/IDR: <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>, diperbarui sekali sehari.</li><li>Kapitalisasi dihitung dari jumlah koin beredar perkiraan yang ditulis di kode, jadi hanya indikatif.</li><li>Order, saldo, dan portofolio tetap simulasi: tidak ada uang sungguhan. Bukan saran keuangan.</li></ul></div></div>`}
 
 /* ---------- pencarian cepat ---------- */
 const VIEWS=['pasar','portofolio','simulator','lab','kalkulator','belajar','tentang'];
@@ -673,8 +675,40 @@ const R={pasar:{r:renderPasar,t:tickPasar},portofolio:{r:renderPortofolio,t:tick
 let CURV='pasar',timer=null,running=true;
 function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v='pasar';CURV=v;VIEWS.forEach(n=>{$('#v-'+n).hidden=n!==v});$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));R[v].r();updatePrices();try{window.scrollTo(0,0)}catch(e){}}
 function setCur(v){CUR=v;store.set('cur',CUR);syncCur();pasarBuilt=pfBuilt=simBuilt=false;R[CURV].r(true);updatePrices()}
-function tick(){ASSETS.forEach(a=>{a.price*=Math.exp(gauss(Math.random)*a.vol*.18);a.s[a.s.length-1]=a.price;a.live.push(a.price);if(a.live.length>120)a.live.shift()});
+function tick(){ASSETS.forEach(a=>{if(NET.mode==='live'){if(a.px)a.price=a.px}else a.price*=Math.exp(gauss(Math.random)*a.vol*.18);a.s[a.s.length-1]=a.price;a.live.push(a.price);if(a.live.length>120)a.live.shift()});
   tickN++;updatePrices();checkAlerts();checkOrders();recordEq(tickN);const t=R[CURV].t;if(t)t(tickN)}
+
+/* ---------- data sungguhan: Binance + kurs ---------- */
+const introTxt=()=>NET.mode==='live'?'Sebelas aset dalam satu layar. Harga kripto dan emas diambil langsung dari Binance dan bergerak tiap detik. Order dan saldonya tetap latihan, jadi aman dicoba.':'Sebelas aset dalam satu layar. Harga simulasi bergerak tiap 1,5 detik, jadi semua fitur bisa dicoba tanpa risiko.';
+const BYSYM={};ASSETS.forEach(a=>BYSYM[a.sym]=a);
+const HOSTS=['https://data-api.binance.vision','https://api.binance.com'];
+async function bget(path){let err;for(const h of HOSTS){try{const r=await fetch(h+path,{cache:'no-store'});if(r.ok)return await r.json();err=r.status}catch(e){err=e}}throw new Error('binance '+err)}
+const kl=(sym,iv,n,end)=>bget(`/api/v3/klines?symbol=${sym}&interval=${iv}&limit=${n}`+(end?`&endTime=${end}`:''));
+async function histOf(a){let rows=[],end=0;for(let i=0;i<3;i++){const p=await kl(a.sym,'1h',1000,end);if(!p.length)break;rows=p.concat(rows);end=p[0][0]-1;if(rows.length>=2160)break}
+  rows=rows.slice(-2160);if(rows.length<200)throw new Error('data kurang');while(rows.length<2160)rows.unshift(rows[0]);
+  const m=await kl(a.sym,'1m',4),k=a.k;
+  const cl=m.map(r=>+r[4]*k),live=[];for(let i=0;i<120;i++){const t=i/119*(cl.length-1),i0=Math.floor(t),i1=Math.min(cl.length-1,i0+1);live.push(cl[i0]+(cl[i1]-cl[i0])*(t-i0))}
+  return{s:rows.map(r=>+r[4]*k),hi:rows.map(r=>+r[2]*k),lo:rows.map(r=>+r[3]*k),qv:rows.map(r=>+r[7]),live}}
+async function loadAll(){const out={};let i=0;const q=ASSETS.slice();
+  await Promise.all([0,1,2,3].map(async()=>{while(q.length){const a=q.shift();out[a.id]=await histOf(a)}}));
+  ASSETS.forEach(a=>{const o=out[a.id];a.s=o.s;a.hi=o.hi;a.lo=o.lo;a.qv=o.qv;a.live=o.live;a.price=a.px=o.s[o.s.length-1];a.live[a.live.length-1]=a.price;a.p=a.price})}
+async function loadRate(){for(const u of ['https://open.er-api.com/v6/latest/USD','https://api.frankfurter.dev/v1/latest?base=USD&symbols=IDR']){try{const r=await fetch(u);if(!r.ok)continue;const j=await r.json(),v=j.rates&&j.rates.IDR;if(v>1000&&v<100000){RATE=Math.round(v);return true}}catch(e){}}return false}
+function syncSrc(){const sm=$('#srcSm'),f=$('#ftr');if(!sm||!f)return;const stale=NET.mode==='live'&&Date.now()-NET.last>25000;
+  sm.textContent=NET.mode==='live'?(stale?'WIB · koneksi terputus, menyambung ulang':'WIB · harga langsung dari Binance'):NET.mode==='conn'?'WIB · menyambung ke Binance…':'WIB · pasar simulasi 24 jam';
+  f.innerHTML=NET.mode==='live'?'Harga kripto dari Binance, emas dari token PAXG (perkiraan per gram), kurs dari <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>. Order, saldo, dan portofolio hanya latihan tanpa uang sungguhan, dan isi halaman ini bukan saran keuangan.':'Harga di sini data simulasi yang dibuat di browser'+(NET.err?' karena Binance tidak bisa dijangkau saat ini (mencoba lagi tiap menit)':'')+', bukan harga pasar. Tidak ada uang sungguhan, dan isi halaman ini bukan saran keuangan.'}
+function openWS(){if(NET.ws)return;const st=ASSETS.map(a=>a.sym.toLowerCase()+'@miniTicker').join('/');let ws;try{ws=new WebSocket('wss://data-stream.binance.vision/stream?streams='+st)}catch(e){return}
+  ws.onmessage=e=>{try{const d=JSON.parse(e.data).data,a=d&&BYSYM[d.s];if(a&&+d.c>0){a.px=+d.c*a.k;NET.last=Date.now()}}catch(_){}};
+  ws.onclose=ws.onerror=()=>{if(NET.ws===ws){NET.ws=null;setTimeout(()=>{if(NET.mode==='live')openWS()},4000)}};NET.ws=ws}
+async function pollPrices(){try{const sy=encodeURIComponent(JSON.stringify(ASSETS.map(a=>a.sym))),j=await bget('/api/v3/ticker/price?symbols='+sy);j.forEach(x=>{const a=BYSYM[x.symbol];if(a&&+x.price>0)a.px=+x.price*a.k});NET.last=Date.now()}catch(e){}}
+async function pollBook(){if(NET.mode!=='live'||document.hidden||CURV!=='pasar')return;const a=A[S.sel];try{const d=await bget('/api/v3/depth?symbol='+a.sym+'&limit=10'),k=a.k;
+  NET.book[a.id]={t:Date.now(),asks:d.asks.map(([p,q])=>[+p*k,+q/k]),bids:d.bids.map(([p,q])=>[+p*k,+q/k])};const b=$('#book');if(b&&S.sel===a.id)b.innerHTML=bookHTML(a)}catch(e){}}
+function rebuildAll(){pasarBuilt=pfBuilt=simBuilt=false;try{R[CURV].r(true)}catch(e){}updatePrices()}
+async function goLive(){if(NET.mode==='live')return;NET.mode='conn';syncSrc();
+  try{const[,]=await Promise.all([loadRate(),loadAll()]);NET.mode='live';NET.err=false;NET.last=Date.now();openWS();rebuildAll();syncSrc()}
+  catch(e){NET.mode='sim';NET.err=true;ASSETS.forEach(a=>{delete a.hi;delete a.lo;delete a.qv});syncSrc();setTimeout(goLive,60000)}}
+setInterval(()=>{if(NET.mode!=='live')return;if(Date.now()-NET.last>8000)pollPrices();syncSrc()},4000);
+setInterval(pollBook,3000);
+setInterval(async()=>{if(NET.mode==='live'){try{await loadAll()}catch(e){}}},20*60*1000);
 function setRun(on){running=on;clearInterval(timer);if(on)timer=setInterval(tick,1500);const b=$('#live');b.classList.toggle('off',!on);b.lastChild.textContent=on?'Live':'Jeda'}
 function syncCur(){$$('#cur button').forEach(b=>b.classList.toggle('on',b.dataset.v===CUR))}
 function clock(){try{$('#clk').textContent=new Date().toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false}).replace(/\./g,':')}catch(e){}}
@@ -739,7 +773,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='/'||e.key==='k'){e.preventDefault();palOpen()}else if(/^[1-7]$/.test(e.key))go(VIEWS[+e.key-1]);else if(e.key==='l')setRun(!running);else if(e.key==='c')setCur(CUR==='IDR'?'USD':'IDR')});
 let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(CURV==='pasar'&&$('#heat')){fillHeat();drawDetail(true)}else if(CURV==='portofolio'&&$('#pf-sum'))fillPF(true);else if(CURV==='simulator'&&$('#sim-sum'))fillSim();else if(CURV==='kalkulator')calcAll();else if(CURV==='lab')labAll()},150)});
 window.addEventListener('hashchange',route);
-buildTape();syncCur();clock();setInterval(clock,1000);route();setRun(true);
+buildTape();syncCur();clock();setInterval(clock,1000);route();setRun(true);goLive();
 })();
 </script>
 </body>
