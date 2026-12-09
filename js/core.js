@@ -692,7 +692,7 @@ const NEWS = {
   at: 0,
   err: false,
   loading: false,
-  q: '',
+  q: '', day: '',
   market: 'Semua',
   action: 'Semua',
   sent: 'Semua',
@@ -941,7 +941,7 @@ async function loadNews(force) {
     if (!r.ok) throw 0;
     const j = await r.json();
     if (!j.items || !j.items.length) throw 0;
-    NEWS.items = j.items;
+    NEWS.items = mergeNewsArchive(j.items);
     NEWS.sentimentMap = j.sentimentMap || [];
     NEWS.srcs = j.sources || [];
     NEWS.at = Date.now();
@@ -951,6 +951,20 @@ async function loadNews(force) {
   }
   NEWS.loading = false;
   if (LL.onDataUpdate) LL.onDataUpdate('news');
+}
+
+// Arsip berita lokal: judul yang pernah dimuat disimpan di browser sampai 7 hari,
+// supaya strip sentimen harian dan topik trending punya riwayat lebih dari satu feed.
+const NEWS_KEEP_MS = 7 * 86400000, NEWS_KEEP_MAX = 600;
+function mergeNewsArchive(fresh) {
+  const cut = Date.now() - NEWS_KEEP_MS, byU = new Map();
+  [...fresh, ...(store.get('newsArc', []) || [])].forEach((x) => {
+    if (!x || !x.u || !x.t || !(x.d > cut) || byU.has(x.u)) return;
+    byU.set(x.u, x);
+  });
+  const all = [...byU.values()].sort((a, b) => b.d - a.d).slice(0, NEWS_KEEP_MAX);
+  try { store.set('newsArc', all); } catch (e) {}
+  return all;
 }
 
 async function loadFng() {

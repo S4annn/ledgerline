@@ -316,3 +316,24 @@ footer{border-top:2px solid var(--ink);padding:16px 28px 40px;color:var(--muted)
   .brow{grid-template-columns:58px minmax(0,1fr) auto;gap:8px;padding:10px}
   .nw{grid-template-columns:minmax(0,1fr)}.nw .nm{grid-column:1}
 }
+
+/* Rincian skor makro */
+.why{border:1px solid var(--line);background:var(--surface);padding:0}
+.why>summary{cursor:pointer;padding:12px 14px;font:600 .9rem var(--fb);list-style:none}
+.why>summary::-webkit-details-marker{display:none}
+.why>summary::before{content:'+';display:inline-block;width:1.2em;font:700 1rem var(--fm)}
+.why[open]>summary::before{content:'−'}
+.why>div{padding:0 14px 14px}
+.whyt td,.whyt th{vertical-align:middle}.whyt tfoot td{border-top:2px solid var(--ink)}
+.whyt tr.sel td{background:color-mix(in srgb,var(--accent) 28%,transparent)}
+.wbar{display:block;position:relative;height:10px;min-width:120px;background:linear-gradient(90deg,transparent calc(50% - .5px),var(--ink) calc(50% - .5px),var(--ink) calc(50% + .5px),transparent calc(50% + .5px))}
+.wbar i{position:absolute;top:1px;bottom:1px}.wbar i.pos{left:50%;background:var(--up)}.wbar i.neg{right:50%;background:var(--down)}
+/* Sentimen 7 hari */
+.days7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.d7{display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:8px 6px;border:1px solid var(--line);color:var(--ink);text-align:left;cursor:pointer;min-width:0}
+.d7 b{font-size:1rem}.d7 .sub{font-size:.66rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.d7.on{outline:2px solid var(--ink);outline-offset:-2px}.d7:disabled{cursor:default;opacity:.55}
+@media (max-width:900px){.brand{overflow-wrap:normal;white-space:nowrap;font-size:1.3rem}}
+@media (max-width:520px){.d7{padding:6px 3px}.d7 b{font-size:.82rem}}
+@media (max-width:900px){.rctl-row .seg{flex-wrap:nowrap;display:inline-flex}.rctl-row .seg button{white-space:nowrap}}
+@media (max-width:420px){.brand{font-size:1.15rem}.rctl .btn.live span{display:none}}

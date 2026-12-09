@@ -472,6 +472,7 @@ function renderRisiko(force) {
     <button class="btn sm ghost" data-act="macro-reload">Segarkan indikator makro</button>
   </div>
   <div class="regime-hero" id="risk-hero"></div>
+  <details class="why sec" id="risk-why"><summary>Kenapa skornya segini? Lihat rincian perhitungan</summary><div id="risk-why-body"></div></details>
   <div class="sec">
     <div class="sh">
       <h3>Mesin Alokasi Modal (RDN) &amp; Cek Portofolio</h3>
@@ -502,6 +503,51 @@ function fmtMacroPx(it) {
   return nf(it.price, it.price >= 1000 ? 1 : 2);
 }
 
+// Rumus yang sama dengan scoreRegime() di netlify/functions/market.js, dipakai
+// bila server belum mengirim rincian (mis. mode pratinjau lokal).
+const MACRO_W = { IHSG: [1, 1.5], SPX: [1, 1.2], VIX: [-1, 1.4], USDIDR: [-1, 1.3], DXY: [-1, 1.0], US10Y: [-1, 0.9], OIL: [0.2, 0.5], GOLD: [0.1, 0.4], IXIC: [1, 1.0], BTC: [0.8, 0.8] };
+function regimeParts(reg) {
+  if (reg && reg.parts && reg.parts.length) return reg.parts;
+  const f = MACRO.tf === 'daily' ? 'c1d' : MACRO.tf === 'monthly' ? 'c21d' : 'c5d';
+  let tw = 0; const raw = [];
+  MACRO.items.forEach((it) => {
+    const wd = MACRO_W[it.id]; if (!wd) return;
+    const ch = it[f] || 0; let c = clamp(ch * 18, -1, 1) * wd[0];
+    if (it.id === 'VIX' && it.price > 25) c -= 0.45; else if (it.id === 'VIX' && it.price > 20) c -= 0.2;
+    if (it.id === 'IHSG') c += it.aboveMa20 ? 0.25 : -0.35;
+    raw.push({ id: it.id, chg: ch, c: c * wd[1] }); tw += wd[1];
+  });
+  return raw.map((r) => ({ id: r.id, chg: r.chg, pts: +((r.c / (tw || 1)) * 48).toFixed(1) }));
+}
+const WHY_NOTE = {
+  IHSG: 'naik = positif; bonus bila di atas MA20, penalti bila di bawah',
+  SPX: 'naik = selera risiko global membaik', IXIC: 'naik = selera risiko teknologi membaik',
+  VIX: 'naik = ketakutan naik (negatif); penalti tambahan di atas 20 dan 25',
+  USDIDR: 'rupiah melemah = negatif untuk IHSG', DXY: 'dolar menguat = tekanan ke pasar berkembang',
+  US10Y: 'imbal hasil naik = biaya modal naik (negatif)', OIL: 'pengaruh kecil, positif untuk emiten energi',
+  GOLD: 'pengaruh kecil', BTC: 'naik = selera risiko spekulatif membaik',
+};
+function fillRiskWhy(reg) {
+  const el = $('#risk-why-body'); if (!el) return;
+  const parts = regimeParts(reg).slice().sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts));
+  const tot = sum(parts.map((p) => p.pts));
+  const it = (id) => MACRO.items.find((x) => x.id === id) || { name: id };
+  const mx = Math.max(1, ...parts.map((p) => Math.abs(p.pts)));
+  const lbl = MACRO.tf === 'daily' ? '1 hari' : MACRO.tf === 'monthly' ? '1 bulan' : '1 minggu';
+  el.innerHTML = `<p class="sub" style="margin:10px 0">Skor dimulai dari <b>50</b> (netral). Tiap indikator menambah atau mengurangi poin sesuai perubahan ${lbl} dan arah dampaknya ke saham. Perubahan sekitar 5,5% sudah dihitung maksimal, lalu hasilnya dibatasi 5 sampai 95.</p>
+  <div class="scroll"><table class="whyt"><thead><tr><th>Indikator</th><th class="r">Perubahan ${lbl}</th><th>Dampak ke skor</th><th class="r">Poin</th><th class="hide-s">Cara dibaca</th></tr></thead><tbody>
+  ${parts.map((p) => `<tr><td><b>${esc(p.id)}</b><div class="sub">${esc(it(p.id).name || '')}</div></td><td class="r num ${cls(p.chg)}">${pct(p.chg, 2)}</td>
+    <td><span class="wbar"><i class="${p.pts >= 0 ? 'pos' : 'neg'}" style="width:${(Math.abs(p.pts) / mx * 50).toFixed(1)}%"></i></span></td>
+    <td class="r num ${cls(p.pts)}">${p.pts >= 0 ? '+' : '−'}${nf(Math.abs(p.pts), 1)}</td><td class="hide-s sub">${esc(WHY_NOTE[p.id] || '')}</td></tr>`).join('')}
+  </tbody><tfoot><tr><td colspan="3"><b>50 + total poin</b> (dibatasi 5–95)</td><td class="r num"><b>${nf(clamp(Math.round(50 + tot), 5, 95), 0)}</b></td><td class="hide-s"></td></tr></tfoot></table></div>
+  <div class="sh" style="margin-top:16px"><h3 style="font-size:1rem">Dari skor ke eksposur</h3></div>
+  <div class="scroll"><table class="whyt"><thead><tr><th>Skor</th><th>Regime</th><th>Risiko</th><th class="r">Eksposur maks.</th></tr></thead><tbody>
+  ${[[75, 95, 'Bull', 'Rendah', 80], [68, 74, 'Bull', 'Rendah', 65], [62, 67, 'Bull', 'Moderat', 65], [48, 61, 'Transisi', 'Moderat', 45], [38, 47, 'Transisi', 'Tinggi', 25], [32, 37, 'Bear', 'Tinggi', 25], [28, 31, 'Bear', 'Tinggi', 15], [20, 27, 'Bear', 'Ekstrem', 15], [5, 19, 'Bear', 'Ekstrem', 5]]
+    .map(([a, b, r, k, e]) => `<tr class="${reg.score >= a && reg.score <= b ? 'sel' : ''}"><td class="num">${a}–${b}</td><td>${r}</td><td>${k}</td><td class="r num">${e}%</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="sub" style="margin-top:8px">Baris yang disorot adalah posisi skor saat ini. Ini aturan sederhana untuk membatasi risiko, bukan ramalan arah pasar.</p>`;
+}
+
 function fillRisiko() {
   if (!$('#risk-hero')) return;
   $$('#rtabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === MACRO.tf));
@@ -525,6 +571,8 @@ function fillRisiko() {
       <div class="gaugebox" style="max-width:210px;margin:0 auto">${gauge(reg.score)}<div class="gv ${regCls}">${reg.regime} · Risiko ${reg.riskLevel}</div></div>
       <div class="insight" style="margin-top:10px">${esc(MACRO.narrative)}</div>
     </div>`;
+
+  fillRiskWhy(reg);
 
   // Mesin Alokasi Modal
   if (RDN.syncPf && LL.getPfExposure) {
@@ -775,6 +823,11 @@ function renderBerita() {
       <div class="sh"><h3>Peta Sentimen Berita</h3><span class="sub">luas = frekuensi berita · warna = polaritas sentimen · klik untuk menyaring</span></div>
       <div class="tmap" id="sent-map"></div>
     </div>
+    <div class="grid2 sec">
+      <div><div class="sh"><h3>Sentimen 7 Hari</h3><span class="sub">klik hari untuk menyaring</span></div><div class="days7" id="n-days"></div>
+        <p class="sub" id="n-days-note" style="margin-top:8px"></p></div>
+      <div><div class="sh"><h3>Topik Trending</h3><span class="sub">kata yang paling sering muncul di judul</span></div><div class="nwbar" id="n-topics"></div></div>
+    </div>
     <div class="sec">
       <div class="sh"><h3>Aliran Berita &amp; Aksi Korporasi</h3><span class="sub" id="n-count"></span></div>
       <div class="nwbar" id="n-mkt"></div>
@@ -809,15 +862,51 @@ function fillSentMap() {
   }).join('');
 }
 
+const STOP = new Set(('yang dan di ke dari untuk dengan pada ini itu akan dalam atau juga tak tidak bisa jadi saat hari usai jelang soal masih sudah lagi kata para lebih bagi oleh per hingga karena makin agar ada apa begini simak cek berikut terbaru hari ini rp us as the a an of to in on for and is are be with by at from as its it this that after amid over into new why how what will has have says say week year data sebut ungkap https http www com html saham pasar harga market kripto crypto news').split(' '));
+const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+function fillDays7() {
+  const el = $('#n-days'); if (!el) return;
+  const days = []; const now = new Date(); now.setHours(0, 0, 0, 0);
+  for (let i = 6; i >= 0; i--) { const d = new Date(now.getTime() - i * 86400000); days.push({ k: dayKey(d), d, n: 0, s: 0, pos: 0, neg: 0 }); }
+  const byK = Object.fromEntries(days.map((d) => [d.k, d]));
+  NEWS.items.forEach((x) => { const e = byK[dayKey(x.d)]; if (!e) return; e.n++; e.s += x.sc || 50; if (x.st === 'Positif') e.pos++; else if (x.st === 'Negatif') e.neg++; });
+  const hari = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  el.innerHTML = days.map((e) => {
+    const av = e.n ? Math.round(e.s / e.n) : null;
+    const col = av == null ? '--line' : av >= 56 ? '--up' : av <= 44 ? '--down' : '--muted';
+    const inten = av == null ? 30 : clamp(Math.abs(av - 50) * 1.8 + 22, 22, 70);
+    return `<button class="d7 ${NEWS.day === e.k ? 'on' : ''}" data-act="nday" data-v="${e.k}" ${e.n ? '' : 'disabled'} style="background:color-mix(in srgb,var(${col}) ${inten}%,var(--surface))" title="${e.n} berita · ${e.pos} positif · ${e.neg} negatif">
+      <span class="sub">${hari[e.d.getDay()]} ${e.d.getDate()}</span><b class="num">${av == null ? '—' : av + '%'}</b><span class="sub">${e.n} berita</span></button>`;
+  }).join('');
+  const kept = NEWS.items.length ? Math.ceil((Date.now() - NEWS.items[NEWS.items.length - 1].d) / 86400000) : 0;
+  $('#n-days-note').textContent = `Warna = rata-rata skor sentimen hari itu (hijau positif, merah negatif). Judul disimpan di browser ini sampai 7 hari, jadi riwayatnya makin lengkap kalau halaman sering dibuka${kept ? ` (saat ini ${Math.min(7, kept)} hari)` : ''}.`;
+}
+function fillTopics() {
+  const el = $('#n-topics'); if (!el) return;
+  const cut = Date.now() - 3 * 86400000, cnt = {};
+  NEWS.items.filter((x) => x.d > cut).forEach((x) => {
+    const seen = new Set();
+    (x.g || []).forEach((g) => seen.add(g.toLowerCase()));
+    x.t.toLowerCase().replace(/[^a-z0-9à-ÿ\s-]/g, ' ').split(/\s+/).forEach((w) => { if (w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w)) seen.add(w); });
+    seen.forEach((w) => { cnt[w] = (cnt[w] || 0) + 1; });
+  });
+  const top = Object.entries(cnt).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 16);
+  el.innerHTML = top.length ? top.map(([w, n]) => `<button class="chip ${NEWS.q.toLowerCase() === w.toLowerCase() ? 'on' : ''}" data-act="ntopic" data-v="${esc(w)}">#${esc(w)} <span class="sub">${n}</span></button>`).join('')
+    : `<p class="sub">${NEWS.loading ? 'Menghitung topik…' : 'Belum cukup judul untuk menghitung topik.'}</p>`;
+}
+
 function fillNews() {
   if (!$('#n-list')) return;
   fillSentMap();
+  fillDays7();
+  fillTopics();
   const act = document.activeElement && document.activeElement.id === 'nq';
   $('#n-mkt').innerHTML =
     ['Semua', 'IDX', 'CRYPTO'].map((m) => `<button class="chip ${NEWS.market === m ? 'on' : ''}" data-act="nmkt" data-v="${m}">${m === 'IDX' ? 'Saham IDX' : m === 'CRYPTO' ? 'Kripto' : 'Semua Pasar'}</button>`).join('') +
     ' <span class="sub" style="padding:4px 4px">· Sentimen:</span> ' +
     ['Semua', 'Positif', 'Netral', 'Negatif'].map((s) => `<button class="chip ${NEWS.sent === s ? 'on' : ''}" data-act="nsent" data-v="${s}">${s}</button>`).join('') +
-    (NEWS.coin !== 'Semua' ? ` <button class="chip on" data-act="ncoin" data-v="Semua">Ticker: ${esc(NEWS.coin)} ✕</button>` : '');
+    (NEWS.coin !== 'Semua' ? ` <button class="chip on" data-act="ncoin" data-v="Semua">Ticker: ${esc(NEWS.coin)} ✕</button>` : '') +
+    (NEWS.day ? ` <button class="chip on" data-act="nday" data-v="${NEWS.day}">Hari: ${esc(NEWS.day.split('-').reverse().slice(0, 2).join('/'))} ✕</button>` : '');
 
   $('#n-act').innerHTML = ACTIONS.map((a) => `<button class="chip ${NEWS.action === a ? 'on' : ''}" data-act="nact" data-v="${esc(a)}">${esc(a)}</button>`).join('');
 
@@ -834,6 +923,7 @@ function fillNews() {
     (NEWS.action === 'Semua' || (x.act && x.act.includes(NEWS.action))) &&
     (NEWS.coin === 'Semua' || (x.g && x.g.includes(NEWS.coin)) || (NEWS.coin === 'MAKRO' && x.act && x.act.includes('Makro & BI'))) &&
     (NEWS.src === 'Semua' || x.s === NEWS.src) &&
+    (!NEWS.day || dayKey(x.d) === NEWS.day) &&
     (!q || x.t.toLowerCase().includes(q) || (x.g && x.g.some((g) => g.toLowerCase().includes(q))))
   );
 

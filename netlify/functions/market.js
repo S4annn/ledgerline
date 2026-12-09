@@ -306,6 +306,7 @@ function analyzeStock(info, chart) {
 
 function scoreRegime(items, field) {
   let weighted = 0, totalW = 0;
+  const raw = [];
   items.forEach((it) => {
     const chg = it[field] || 0;
     const norm = clamp(chg * 18, -1, 1); // ~5.5% move saturates
@@ -316,12 +317,14 @@ function scoreRegime(items, field) {
     if (it.id === 'IHSG') contrib += it.aboveMa20 ? 0.25 : -0.35;
     weighted += contrib * it.w;
     totalW += it.w;
+    raw.push({ id: it.id, chg: chg, c: contrib * it.w });
   });
+  const parts = raw.map((r) => ({ id: r.id, chg: r.chg, pts: +((r.c / (totalW || 1)) * 48).toFixed(1) }));
   const score = Math.round(clamp(50 + (weighted / (totalW || 1)) * 48, 5, 95));
   const regime = score >= 62 ? 'Bull' : score >= 38 ? 'Transisi' : 'Bear';
   const riskLevel = score >= 68 ? 'Rendah' : score >= 48 ? 'Moderat' : score >= 28 ? 'Tinggi' : 'Ekstrem';
   const exposure = score >= 75 ? 80 : score >= 62 ? 65 : score >= 48 ? 45 : score >= 32 ? 25 : score >= 20 ? 15 : 5;
-  return { score, regime, riskLevel, exposure };
+  return { score, regime, riskLevel, exposure, parts };
 }
 
 function buildMacroNarrative(items, reg) {

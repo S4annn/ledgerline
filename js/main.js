@@ -259,6 +259,8 @@ document.addEventListener('click', (e) => {
     nmkt() { NEWS.market = v; fillNews(); },
     nact() { NEWS.action = v; fillNews(); },
     nsent() { NEWS.sent = v; fillNews(); },
+    nday() { NEWS.day = NEWS.day === v ? '' : v; fillNews(); },
+    ntopic() { NEWS.q = NEWS.q.toLowerCase() === v.toLowerCase() ? '' : v; fillNews(); },
     ncoin() { NEWS.coin = NEWS.coin === v ? 'Semua' : v; fillNews(); },
     nsrc() { NEWS.src = v; fillNews(); },
     nreload() { loadNews(true); },
