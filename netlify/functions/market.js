@@ -222,24 +222,22 @@ function analyzeStock(info, chart) {
 
   // Setup Score /100 (rewards healthy retracement / golden pocket / breakout + bullish candle + non-overbought RSI + trend + volume)
   let score = 50;
-  if (fiboZone === 'Golden Pocket') score += 18;
-  else if (fiboZone === 'Koreksi Sehat') score += 14;
-  else if (fiboZone === 'Breakout') score += 16;
-  else if (fiboZone === 'Equilibrium') score += 8;
-  else if (fiboZone === 'Diskon Dalam') score += 6;
-  else if (fiboZone === 'Breakdown') score -= 18;
+  const scoreParts = [];
+  const add = (k, v) => { score += v; scoreParts.push({ k, v }); };
+  const zp = { 'Golden Pocket': 18, 'Koreksi Sehat': 14, 'Breakout': 16, 'Equilibrium': 8, 'Diskon Dalam': 6, 'Breakdown': -18 }[fiboZone] || 0;
+  add('Zona Fibonacci: ' + fiboZone, zp);
+  if (last.c > ma20) add('Harga di atas MA20', 8); else add('Harga di bawah MA20', -6);
+  if (ma20 > ma50) add('MA20 di atas MA50 (tren menengah naik)', 6);
+  const rk = 'RSI 14 di ' + Math.round(rsi14);
+  if (rsi14 >= 32 && rsi14 <= 58) add(rk + ' (ruang naik masih ada)', 8);
+  else if (rsi14 < 30) add(rk + ' (jenuh jual, peluang pantulan)', 5);
+  else if (rsi14 > 75) add(rk + ' (jenuh beli)', -10);
+  else add(rk, 0);
 
-  if (last.c > ma20) score += 8; else score -= 6;
-  if (ma20 > ma50) score += 6;
-  if (rsi14 >= 32 && rsi14 <= 58) score += 8;
-  else if (rsi14 < 30) score += 5;
-  else if (rsi14 > 75) score -= 10;
-
-  if (volRatio > 1.3 && c1d > 0) score += 8;
-  if (volRatio > 1.5 && c1d < -0.02) score -= 8;
+  if (volRatio > 1.3 && c1d > 0) add('Volume ' + volRatio.toFixed(1) + 'x rata-rata saat harga naik', 8);
+  if (volRatio > 1.5 && c1d < -0.02) add('Volume ' + volRatio.toFixed(1) + 'x rata-rata saat harga turun tajam', -8);
   candles.forEach((sg) => {
-    if (sg.bias === 'bull') score += 7;
-    else if (sg.bias === 'bear') score -= 7;
+    add('Pola candle ' + sg.name, sg.bias === 'bull' ? 7 : sg.bias === 'bear' ? -7 : 0);
   });
   const setupScore = Math.round(clamp(score, 12, 98));
 
@@ -295,6 +293,7 @@ function analyzeStock(info, chart) {
     fiboLevels,
     candles,
     setupScore,
+    scoreParts,
     rank: {
       d7: countWindow(5),
       d30: countWindow(21),

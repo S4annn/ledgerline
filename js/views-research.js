@@ -331,6 +331,7 @@ function fillDetail() {
           <span class="pill" data-c24="${a.id}"></span>
           <span class="badge ${scBadge}">Setup ${tech.setupScore}/100</span>
           <span class="badge ${tech.fiboZone === 'Golden Pocket' ? 'gold' : ''}">${esc(tech.fiboZone)}</span>
+          <a class="badge" href="#emiten?id=${a.id}">Baca analisis →</a>
         </div>
       </div>
       <button class="star ${W.includes(a.id) ? 'on' : ''}" data-act="star" data-id="${a.id}" aria-label="Pantau">★</button>

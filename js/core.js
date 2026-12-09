@@ -746,6 +746,7 @@ function ingestIdxItem(d) {
   a.fiboLevelsIdr = d.fiboLevels;
   a.candles = d.candles || [];
   a.setupScore = d.setupScore;
+  a.scoreParts = d.scoreParts;
   a.rank = d.rank;
   a.barsRaw = d.bars || [];
   a.ts = a.barsRaw.map((b) => b[0]);

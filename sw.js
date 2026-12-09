@@ -1,6 +1,6 @@
 // Service worker: cangkang aplikasi tersedia offline; data pasar/berita selalu langsung dari jaringan.
-const V = 'll-v3';
-const SHELL = ['./', 'index.html', 'styles.css', 'js/core.js', 'js/views-research.js', 'js/views-tools.js', 'js/main.js', 'icon.svg', 'manifest.webmanifest'];
+const V = 'll-v4';
+const SHELL = ['./', 'index.html', 'styles.css', 'js/core.js', 'js/views-research.js', 'js/views-tools.js', 'js/views-content.js', 'js/main.js', 'icon.svg', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

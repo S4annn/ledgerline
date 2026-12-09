@@ -18,13 +18,14 @@ const {
   renderKalkulator, calcAll, shareCalcUrl, applyCalcParams,
   renderBelajar, quizHTML, renderTentang,
   csvJ, csvReal, csvP,
+  renderEmiten, fillEmiten, renderLaporan, fillLaporan,
 } = LL;
 
-const VIEWS = ['pasar', 'risiko', 'scanner', 'berita', 'portofolio', 'simulator', 'lab', 'kalkulator', 'belajar', 'tentang'];
+const VIEWS = ['pasar', 'risiko', 'scanner', 'berita', 'portofolio', 'simulator', 'lab', 'kalkulator', 'belajar', 'tentang', 'laporan', 'emiten'];
 const TITLES = {
   pasar: 'Pasar', risiko: 'Risiko Makro', scanner: 'Scanner & Rank', berita: 'Berita & Sentimen',
   portofolio: 'Portofolio', simulator: 'Simulator & Jurnal', lab: 'Lab Strategi', kalkulator: '7 Kalkulator',
-  belajar: 'Belajar', tentang: 'Tentang',
+  belajar: 'Belajar', tentang: 'Tentang', laporan: 'Laporan Harian', emiten: 'Analisis Emiten',
 };
 
 const R = {
@@ -38,6 +39,8 @@ const R = {
   kalkulator: { r: renderKalkulator },
   belajar: { r: renderBelajar },
   tentang: { r: renderTentang },
+  laporan: { r: renderLaporan },
+  emiten: { r: renderEmiten },
 };
 
 let CURV = 'pasar', timer = null, running = true, tickN = 0;
@@ -98,13 +101,14 @@ const PAL = { i: 0, items: [] };
 function palItems(q) {
   const cleanQ = q.trim().toUpperCase();
   const base = [
-    ...VIEWS.map((v, i) => ({ t: 'Buka ' + TITLES[v], h: 'tombol ' + (i === 9 ? '0' : i + 1), k: v + ' ' + TITLES[v], run: () => go(v) })),
+    ...VIEWS.map((v, i) => ({ t: 'Buka ' + TITLES[v], h: i < 10 ? 'tombol ' + (i === 9 ? '0' : i + 1) : 'menu', k: v + ' ' + TITLES[v], run: () => go(v) })),
     ...ASSETS.map((a) => ({
       t: a.id + ' · ' + a.name,
       h: (a.market === 'IDX' ? 'IDX · ' : '') + (isReady(a) ? moneyAsset(a) : '…'),
       k: a.id + ' ' + a.name + ' ' + a.cat + ' ' + a.market,
       run: () => { S.sel = a.id; SS.asset = a.id; go('pasar'); fillTable(); fillDetail(); },
     })),
+    ...ASSETS.map((a) => ({ t: 'Analisis ' + a.id, h: 'analisis otomatis', k: 'analisis emiten ' + a.id + ' ' + a.name, run: () => go('emiten', 'id=' + a.id) })),
     { t: 'Ganti mata uang ke ' + (getCur() === 'IDR' ? 'USD' : 'IDR'), h: 'C', k: 'mata uang idr usd kurs', run: () => setCur(getCur() === 'IDR' ? 'USD' : 'IDR') },
     { t: 'Ganti tema (Auto / Gelap / Terang)', h: 'T', k: 'tema dark light mode', run: () => cycleTheme() },
     { t: running ? 'Jeda pembaruan live' : 'Lanjutkan pembaruan live', h: 'L', k: 'jeda live pause lanjut', run: () => setRun(!running) },
@@ -157,6 +161,7 @@ function tick() {
 }
 
 LL.onDataUpdate = (kind) => {
+  if ((CURV === 'laporan' || CURV === 'emiten') && kind !== 'news-start') { R[CURV].r(); return; }
   if (kind === 'idx' || kind === 'crypto' || kind === 'stock') {
     buildTape();
     LL.resetResearchBuilt();
