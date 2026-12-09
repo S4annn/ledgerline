@@ -20,8 +20,8 @@ const newsOf = (id) => NEWS.items.filter((x) => x.g && x.g.includes(id));
 const sameDay = (t, d) => { const x = new Date(t); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth() && x.getDate() === d.getDate(); };
 const pctTxt = (f, d = 1) => (f >= 0 ? 'naik ' : 'turun ') + nf(Math.abs(f * 100), d) + '%';
 const mkt = (a) => (a.market === 'IDX' ? 'saham' : a.market === 'CRYPTO' ? 'aset kripto' : 'aset');
-const reg = () => (MACRO.regimes && (MACRO.regimes[MACRO.tf] || MACRO.regimes.weekly)) || null;
-const macro = (id) => (MACRO.items || []).find((x) => x.id === id);
+const reg = () => (MACRO.ok && MACRO.regimes && (MACRO.regimes[MACRO.tf] || MACRO.regimes.weekly)) || null;
+const macro = (id) => (MACRO.ok ? (MACRO.items || []).find((x) => x.id === id) : null);
 async function copyText(t, okMsg) {
   try { await navigator.clipboard.writeText(t); toast(okMsg, 'good'); }
   catch (e) {
@@ -167,7 +167,7 @@ function fillEmiten() {
   const el = $('#v-emiten'); if (!el) return;
   const a = A[EM.id];
   const opts = ['IDX', 'CRYPTO', 'GOLD'].map((m) => {
-    const l = ASSETS.filter((x) => (m === 'GOLD' ? x.market !== 'IDX' && x.market !== 'CRYPTO' : x.market === m));
+    const l = ASSETS.filter((x) => (isReady(x) || x.id === a.id) && (m === 'GOLD' ? x.market !== 'IDX' && x.market !== 'CRYPTO' : x.market === m));
     return l.length ? `<optgroup label="${m === 'IDX' ? 'Saham IDX' : m === 'CRYPTO' ? 'Kripto' : 'Lainnya'}">${l.map((x) => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${x.id} · ${esc(x.name)}</option>`).join('')}</optgroup>` : '';
   }).join('');
   const head = `${vh('Analisis', esc(a.id), '', `${esc(a.name)} · ${a.market === 'IDX' ? 'Bursa Efek Indonesia' : a.market} · ${esc(a.cat || '')}. Ringkasan yang disusun otomatis dari harga, teknikal, berita, dan kondisi makro terbaru.`)}
@@ -306,7 +306,7 @@ function leadText(D) {
   if (btc && isReady(btc)) s.push(`Bitcoin ${pctTxt(chg(btc, 1), 2)} dalam 24 jam.`);
   if (r) s.push(`Sistem keputusan membaca regime ${r.regime} dengan risiko ${r.riskLevel.toLowerCase()}, sehingga batas eksposur aset berisiko yang disarankan ${r.exposure}%.`);
   if (D.today.length) s.push(`Dari ${D.today.length} berita ${D.newsDay}, ${D.pos} bernada positif dan ${D.neg} negatif.`);
-  return s.join(' ');
+  return s.join(' ') || 'Data pasar belum masuk. Halaman ini akan terisi otomatis begitu harga dari Yahoo Finance dan Binance tersedia.';
 }
 function moverRows(l) {
   return l.map((a) => `<tr><td><a href="#emiten?id=${a.id}"><b>${a.id}</b></a><div class="sub">${esc(a.name)}</div></td><td class="r num">${moneyAsset(a)}</td><td class="r num ${cls(chg(a, 1))}">${pct(chg(a, 1), 2)}</td></tr>`).join('') || '<tr><td class="sub" colspan="3">Belum ada data.</td></tr>';
@@ -320,7 +320,7 @@ function fillLaporan() {
   <div class="row no-print" style="gap:6px;flex-wrap:wrap;margin-top:14px">
     <button class="btn sm" data-cx="lp-copy">Salin untuk WhatsApp / Telegram</button>
     <button class="btn sm ghost" data-cx="lp-print">Cetak / simpan PDF</button>
-    <span class="sub" style="align-self:center">Data: ${NET.idx === 'live' ? 'IDX langsung' : 'IDX pratinjau'} · ${NET.crypto === 'live' ? 'kripto langsung' : 'kripto simulasi'} · ${NET.macro === 'live' ? 'makro langsung' : 'makro contoh'}</span>
+    <span class="sub" style="align-self:center">Data: ${NET.idx === 'live' ? 'IDX langsung' : NET.idx === 'err' ? 'IDX gagal dimuat' : 'IDX memuat…'} · ${NET.crypto === 'live' ? 'kripto langsung' : NET.crypto === 'err' ? 'kripto gagal dimuat' : 'kripto memuat…'} · ${MACRO.ok ? 'makro langsung' : NET.macro === 'err' ? 'makro gagal dimuat' : 'makro memuat…'}</span>
   </div>
   <div class="lp-lead sec"><p>${esc(leadText(D))}</p></div>
   <div class="res lp-tiles">

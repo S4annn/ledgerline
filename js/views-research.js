@@ -5,7 +5,7 @@ const {
   $, $$, store, nf, pct, cls, clamp, sum, avg, num, esc, toast, vh, tile,
   getRate, getCur, toUsd, money, moneyAsset, compact, compactIdr, axisMoney, inVal, rp,
   NET, MACRO, NEWS, ASSETS, A, isReady,
-  sma, rsi, chg, dailyCloses, volDaily, capNow, wick, computeTech, sentiment, sLabel,
+  sma, rsi, chg, dailyCloses, volDaily, capNow, computeTech, sentiment, sLabel,
   drawChart, drawCandles, spark, gauge, squarify, updatePrices,
   loadStockOnDemand, loadMacro, loadNews, bget, pushNote, agoH, agoD, agoN, fngLabel,
 } = LL;
@@ -47,8 +47,9 @@ const BOARD_SETS = {
 };
 
 function briefLines() {
-  const idx = ASSETS.filter((a) => a.market === 'IDX');
-  const cr = ASSETS.filter((a) => a.market === 'CRYPTO');
+  const idx = ASSETS.filter((a) => a.market === 'IDX' && isReady(a));
+  const cr = ASSETS.filter((a) => a.market === 'CRYPTO' && isReady(a));
+  if (!idx.length && !cr.length) return ['<span class="sub">Menunggu data harga asli dari Yahoo Finance dan Binance…</span>'];
   const mIdx = avg(idx.map((a) => chg(a, 1)));
   const mCr = avg(cr.map((a) => chg(a, 1)));
   const topIdx = [...idx].sort((a, b) => chg(b, 1) - chg(a, 1))[0];
@@ -57,7 +58,8 @@ function briefLines() {
   const reg = MACRO.regimes[MACRO.tf] || MACRO.regimes.weekly;
   const gpCount = idx.filter((a) => computeTech(a).fiboZone === 'Golden Pocket').length;
   const L = [];
-  L.push(`<b>Regime makro ${reg.regime}</b> (skor ${reg.score}/100 · risiko ${reg.riskLevel.toLowerCase()}). Rekomendasi eksposur modal saat ini <b>${reg.exposure}%</b>. <a href="#risiko" style="text-decoration:underline">Lihat detail makro →</a>`);
+  if (!MACRO.ok) L.push(`<span class="sub">${esc(MACRO.narrative)}</span>`);
+  else L.push(`<b>Regime makro ${reg.regime}</b> (skor ${reg.score}/100 · risiko ${reg.riskLevel.toLowerCase()}). Rekomendasi eksposur modal saat ini <b>${reg.exposure}%</b>. <a href="#risiko" style="text-decoration:underline">Lihat detail makro →</a>`);
   if (topIdx && lowIdx) {
     L.push(`Saham IDX rata-rata <span class="num ${cls(mIdx)}">${pct(mIdx)}</span> harian. Penggerak terkuat <b>${topIdx.id}</b> (<span class="num ${cls(chg(topIdx, 1))}">${pct(chg(topIdx, 1))}</span>), terlemah <b>${lowIdx.id}</b> (<span class="num ${cls(chg(lowIdx, 1))}">${pct(chg(lowIdx, 1))}</span>).`);
   }
@@ -86,9 +88,9 @@ function makeCandlesForDetail(a) {
     for (let i = start; i < a.s.length; i++) {
       const c = a.s[i];
       const o = a.op ? a.op[i] : (i > 0 ? a.s[i - 1] : c);
-      const h = a.hi ? a.hi[i] : Math.max(o, c) * (1 + wick(a, i) * 0.015);
-      const l = a.lo ? a.lo[i] : Math.min(o, c) * (1 - wick(a, i + 7) * 0.015);
-      const v = a.qv ? a.qv[i] : 1;
+      const h = a.hi ? a.hi[i] : Math.max(o, c);
+      const l = a.lo ? a.lo[i] : Math.min(o, c);
+      const v = a.qv ? a.qv[i] : 0;
       out.push({ o, h, l, c, v, ts: a.ts ? a.ts[i] : 0 });
     }
     return out;
@@ -102,9 +104,7 @@ function makeCandlesForDetail(a) {
     if (a.hi) {
       out.push({ o: open, h: Math.max(...a.hi.slice(start, end)), l: Math.min(...a.lo.slice(start, end)), c: close, v: sum(a.qv.slice(start, end)) });
     } else {
-      const hi = Math.max(open, ...grp) * (1 + wick(a, start) * a.vol * 0.9);
-      const lo = Math.min(open, ...grp) * (1 - wick(a, start + 7) * a.vol * 0.9);
-      out.push({ o: open, h: hi, l: lo, c: close, v: 0.4 + wick(a, start + 3) });
+      out.push({ o: open, h: Math.max(open, ...grp), l: Math.min(open, ...grp), c: close, v: 0 });
     }
   }
   return out;
@@ -148,7 +148,7 @@ function renderPasar(force) {
   if (pasarBuilt && !force) { fillAllPasar(); return; }
   pasarBuilt = true;
   const boardIds = BOARD_SETS[S.boardTab] || BOARD_SETS.mix;
-  const cats = ['Semua', ...new Set(ASSETS.filter((a) => S.market === 'Semua' || a.market === S.market).map((a) => a.cat))];
+  const cats = ['Semua', ...new Set(ASSETS.filter((a) => isReady(a) && (S.market === 'Semua' || a.market === S.market)).map((a) => a.cat))];
 
   $('#v-pasar').innerHTML = `${vh('Terminal', 'pasar', 'multi-aset', 'Pantau 30+ saham IDX, kripto live Binance, dan emas dalam satu papan cetak. Dilengkapi overlay Fibonacci, penanda berita di grafik, dan integrasi langsung ke Lab Backtest.')}
   <div class="top2">
@@ -178,7 +178,7 @@ function renderPasar(force) {
       <h3>Peta pasar harian</h3>
       <div class="row">
         <div class="seg"><button class="${S.heatTab === 'IDX' ? 'on' : ''}" data-act="htab" data-v="IDX">Saham IDX</button><button class="${S.heatTab === 'CRYPTO' ? 'on' : ''}" data-act="htab" data-v="CRYPTO">Kripto</button></div>
-        <span class="sub hide-s">luas ≈ akar kapitalisasi · warna = perubahan harian</span>
+        <span class="sub hide-s">luas ≈ akar nilai transaksi · warna = perubahan harian</span>
       </div>
     </div>
     <div class="tmap" id="heat"></div>
@@ -222,7 +222,7 @@ function fillBrief() {
   if (!$('#brief')) return;
   const reg = MACRO.regimes[MACRO.tf] || MACRO.regimes.weekly;
   $('#brief').innerHTML = briefLines().map((t) => `<p>${t}</p>`).join('');
-  $('#gaugebox').innerHTML =
+  $('#gaugebox').innerHTML = !MACRO.ok ? '<p class="sub" style="text-align:center">Skor makro menunggu data Yahoo Finance…</p>' + (NET.fng ? `<div class="fng">Fear &amp; Greed Kripto: <b class="num">${NET.fng.v} · ${esc(fngLabel(NET.fng.l))}</b></div>` : '') :
     gauge(reg.score) +
     `<div class="gv">${reg.score} · ${reg.regime}</div><div class="sub" style="text-align:center">skor risiko makro</div>` +
     (NET.fng ? `<div class="fng">Fear &amp; Greed Kripto: <b class="num">${NET.fng.v} · ${esc(fngLabel(NET.fng.l))}</b></div>` : '');
@@ -230,7 +230,7 @@ function fillBrief() {
 
 function fillHeat() {
   const el = $('#heat'); if (!el) return;
-  const list = ASSETS.filter((a) => (S.heatTab === 'IDX' ? a.market === 'IDX' : a.market === 'CRYPTO') && capNow(a) > 0);
+  const list = ASSETS.filter((a) => isReady(a) && (S.heatTab === 'IDX' ? a.market === 'IDX' : a.market === 'CRYPTO') && capNow(a) > 0);
   const cs = list.map((a) => ({ a, v: Math.sqrt(capNow(a)), cap: capNow(a) })).sort((x, y) => y.v - x.v);
   const cw = el.clientWidth || 900, H = cw < 640 ? 78 : 34;
   el.style.height = Math.round((cw * H) / 100) + 'px';
@@ -251,7 +251,7 @@ function rowsList() {
     score: (a) => computeTech(a).setupScore,
   }[S.sort] || ((a) => capNow(a));
   const ql = S.q.toLowerCase().trim();
-  return ASSETS.filter((a) =>
+  return ASSETS.filter((a) => isReady(a) &&
     (S.market === 'Semua' || a.market === S.market) &&
     (S.cat === 'Semua' || a.cat === S.cat) &&
     (!S.watch || W.includes(a.id)) &&
@@ -288,7 +288,7 @@ function statsHTML(a) {
     <div><span>RSI 14 · ATR</span><b>${nf(tech.rsi14, 1)} · ${nf(tech.atrPct, 1)}%</b></div>
     <div><span>7 hari</span><b class="${cls(chg(a, 7))}">${pct(chg(a, 7))}</b></div>
     <div><span>30 hari</span><b class="${cls(chg(a, 30))}">${pct(chg(a, 30))}</b></div>
-    <div><span>${a.market === 'IDX' ? 'Nilai Transaksi' : 'Kap. Pasar'}</span><b>${a.market === 'IDX' ? compactIdr(a.valIdr || 0) : (a.cap ? compact(capNow(a)) : '—')}</b></div>`;
+    <div><span>${a.market === 'IDX' ? 'Nilai transaksi' : 'Nilai transaksi 24j'}</span><b>${a.market === 'IDX' ? compactIdr(a.valIdr || 0) : (capNow(a) ? compact(capNow(a)) : '—')}</b></div>`;
 }
 
 function bookReal(a) {
@@ -315,8 +315,10 @@ function fiboBoxHTML(a, tech) {
 
 function fillDetail() {
   const d = $('#detail'); if (!d) return;
-  const a = A[S.sel] || ASSETS[0];
+  let a = A[S.sel] || ASSETS[0];
+  if (!isReady(a)) { const r = ASSETS.find(isReady); if (r) a = r; }
   S.sel = a.id;
+  if (!isReady(a)) { d.innerHTML = `<p class="sub" style="padding:16px">${NET.idx === 'err' && NET.crypto === 'err' ? 'Data harga belum bisa dimuat. Mencoba lagi otomatis tiap menit.' : 'Memuat harga asli…'}</p>`; return; }
   const tfs = a.market === 'IDX' ? TF_IDX : TF_CRYPTO;
   if (!tfs.some((t) => t[0] === S.tf)) S.tf = a.market === 'IDX' ? '30H' : '7H';
   const tech = computeTech(a);
@@ -356,7 +358,7 @@ function fillDetail() {
     <div class="stats" id="stats">${statsHTML(a)}</div>
     ${a.market === 'IDX'
       ? `<div class="sh2"><span>Level Fibonacci &amp; Sinyal Candle</span><span class="sub">Pivot: ${esc(tech.latestPivot)}</span></div><div id="book">${fiboBoxHTML(a, tech)}</div>`
-      : `<div class="sh2"><span>Buku order</span><span class="sub" id="booksub">${NET.crypto === 'live' ? 'Binance · langsung' : 'simulasi'}</span></div><div id="book">${bookReal(a) || '<p class="sub">Menghubungkan ke buku order Binance…</p>'}</div>`}
+      : `<div class="sh2"><span>Buku order</span><span class="sub" id="booksub">${NET.crypto === 'live' ? 'Binance · langsung' : 'belum terhubung'}</span></div><div id="book">${bookReal(a) || '<p class="sub">Menghubungkan ke buku order Binance…</p>'}</div>`}
     <div class="sh2"><span>Berita &amp; Sentimen ${a.id}</span><span class="sub">otomatis</span></div>
     <ul class="list anews" id="a-news"></ul>
     <div class="sh2"><span>Alert harga</span></div>
@@ -416,7 +418,7 @@ function fillAlerts() {
 function checkAlerts() {
   let ch = false;
   AL.forEach((x) => {
-    if (x.done || !A[x.id]) return;
+    if (x.done || !A[x.id] || !isReady(A[x.id])) return;
     const p = A[x.id].price;
     if ((x.dir === 'above' && p >= x.t) || (x.dir === 'below' && p <= x.t)) {
       x.done = true; ch = true;
@@ -458,7 +460,7 @@ function tickPasar(n) {
    2. MANAJEMEN RISIKO MAKRO (#risiko — melampaui Arastock /risk)
    ========================================================================== */
 let riskBuilt = false;
-const RDN = store.get('rdn', { cash: 50000000, used: 35000000, syncPf: false });
+const RDN = store.get('rdn', { cash: 0, used: 0, syncPf: false });
 
 function renderRisiko(force) {
   if (riskBuilt && !force) { fillRisiko(); return; }
@@ -482,8 +484,8 @@ function renderRisiko(force) {
     <div class="grid2">
       <div class="panel">
         <div class="form">
-          <label class="f"><span class="fl">Total Dana Investasi / RDN (Rp)</span><input type="number" id="rdn-tot" value="${Math.round(RDN.cash + RDN.used)}" step="1000000" min="0"></label>
-          <label class="f"><span class="fl">Modal Terpakai di Aset Berisiko (Rp)</span><input type="number" id="rdn-used" value="${Math.round(RDN.used)}" step="1000000" min="0"></label>
+          <label class="f"><span class="fl">Total Dana Investasi / RDN (Rp)</span><input type="number" id="rdn-tot" value="${Math.round(RDN.cash + RDN.used) || ''}" placeholder="mis. 50000000" step="1000000" min="0"></label>
+          <label class="f"><span class="fl">Modal Terpakai di Aset Berisiko (Rp)</span><input type="number" id="rdn-used" value="${Math.round(RDN.used) || ''}" placeholder="mis. 20000000" step="1000000" min="0"></label>
         </div>
         <p class="sub" style="margin-top:10px">Aset berisiko mencakup saham IDX dan kripto. Emas &amp; kas RDN dihitung sebagai penyangga defensif.</p>
       </div>
@@ -505,7 +507,7 @@ function fmtMacroPx(it) {
 }
 
 // Rumus yang sama dengan scoreRegime() di netlify/functions/market.js, dipakai
-// bila server belum mengirim rincian (mis. mode pratinjau lokal).
+// bila server belum mengirim rincian (dihitung dari data makro asli yang sama).
 const MACRO_W = { IHSG: [1, 1.5], SPX: [1, 1.2], VIX: [-1, 1.4], USDIDR: [-1, 1.3], DXY: [-1, 1.0], US10Y: [-1, 0.9], OIL: [0.2, 0.5], GOLD: [0.1, 0.4], IXIC: [1, 1.0], BTC: [0.8, 0.8] };
 function regimeParts(reg) {
   if (reg && reg.parts && reg.parts.length) return reg.parts;
@@ -552,6 +554,14 @@ function fillRiskWhy(reg) {
 function fillRisiko() {
   if (!$('#risk-hero')) return;
   $$('#rtabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === MACRO.tf));
+  if (!MACRO.ok) {
+    $('#risk-hero').innerHTML = `<div><div class="sub">SISTEM KEPUTUSAN MAKRO</div><p style="margin-top:10px">${esc(MACRO.narrative)}</p><button class="btn sm" data-act="macro-reload">Coba muat ulang</button></div>`;
+    ['#risk-why-body', '#rdn-out', '#macro-cards'].forEach((q) => { const e = $(q); if (e) e.innerHTML = ''; });
+    const w = $('#risk-why'); if (w) w.hidden = true;
+    const at = $('#macro-at'); if (at) at.textContent = NET.macro === 'err' ? 'Gagal memuat, mencoba lagi tiap menit' : 'Memuat…';
+    return;
+  }
+  { const w = $('#risk-why'); if (w) w.hidden = false; }
   const reg = MACRO.regimes[MACRO.tf] || MACRO.regimes.weekly;
   const regCls = reg.regime === 'Bull' ? 'up' : reg.regime === 'Bear' ? 'down' : 'warn';
   const riskCls = reg.riskLevel === 'Rendah' ? 'up' : reg.riskLevel === 'Ekstrem' || reg.riskLevel === 'Tinggi' ? 'down' : 'warn';
@@ -582,6 +592,7 @@ function fillRisiko() {
     $('#rdn-tot').value = Math.round(tot);
     $('#rdn-used').value = Math.round(pf.riskyIdr);
   }
+  if (!(num('rdn-tot') > 0)) { $('#rdn-out').innerHTML = '<div class="panel"><p class="sub" style="margin:0">Isi total dana dan modal yang sudah dipakai di aset berisiko, atau tekan Sinkronkan dari Portofolio, untuk melihat apakah eksposurmu sesuai batas regime saat ini.</p></div>'; } else {
   const tot = Math.max(1, num('rdn-tot') || 1);
   const used = clamp(num('rdn-used'), 0, tot);
   const curExp = (used / tot) * 100;
@@ -599,10 +610,11 @@ function fillRisiko() {
       </div>
       <button class="btn sm primary" data-act="jump-pf">Buka Rebalancing →</button>
     </div>`;
+  }
 
   // Macro cards
   const chField = MACRO.tf === 'daily' ? 'c1d' : MACRO.tf === 'weekly' ? 'c5d' : 'c21d';
-  $('#macro-at').textContent = MACRO.at ? `Diperbarui ${agoN(MACRO.at)} · sumber: Yahoo Finance` : 'Mode contoh lokal';
+  $('#macro-at').textContent = MACRO.at ? `Diperbarui ${agoN(MACRO.at)} · sumber: Yahoo Finance` : (NET.macro === 'err' ? 'Gagal memuat, mencoba lagi tiap menit' : 'Memuat…');
   $('#macro-cards').innerHTML = MACRO.items.map((it) => {
     const c = it[chField] || 0;
     return `<div class="mcard">
@@ -662,7 +674,7 @@ function renderScanner(force) {
 }
 
 function scanPool() {
-  return ASSETS.filter((a) => SC.market === 'Semua' ? a.market !== 'KOMODITAS' : a.market === SC.market)
+  return ASSETS.filter(isReady).filter((a) => SC.market === 'Semua' ? a.market !== 'KOMODITAS' : a.market === SC.market)
     .map((a) => ({ a, t: computeTech(a) }));
 }
 

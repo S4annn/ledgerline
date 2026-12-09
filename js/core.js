@@ -43,9 +43,9 @@ const tile = (k, v, c) => `<div class="tile"><div class="k">${k}</div><div class
 let RATE = 16500;
 const START_USD = 6250, FEE_CRYPTO = 0.001, FEE_IDX = 0.0015;
 const NET = {
-  crypto: 'conn', // 'conn' | 'live' | 'sim'
-  idx: 'conn',    // 'conn' | 'live' | 'sim'
-  macro: 'conn',  // 'conn' | 'live' | 'sim'
+  crypto: 'conn', // 'conn' | 'live' | 'err'
+  idx: 'conn',    // 'conn' | 'live' | 'err'
+  macro: 'conn',  // 'conn' | 'live' | 'err'
   last: 0,
   book: {},
   errCrypto: false,
@@ -114,7 +114,7 @@ function axisMoney(u) {
 const inVal = (u) => { const v = toDisp(u); return CUR === 'IDR' ? (Math.abs(v) < 100 ? +v.toFixed(2) : Math.round(v)) : +v.toPrecision(6); };
 const rp = (v) => { const a = Math.abs(v), s = v < 0 ? '−' : ''; if (a >= 1e12) return s + 'Rp' + nf(a / 1e12, 2) + ' T'; if (a >= 1e10) return s + 'Rp' + nf(a / 1e9, 2) + ' M'; return s + 'Rp' + nf(a, 0); };
 
-/* ---------- RNG & seeded fallback ---------- */
+/* ---------- RNG (hanya untuk proyeksi Monte Carlo di Lab, bukan harga) ---------- */
 function rng(seed) {
   return function () {
     seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
@@ -129,63 +129,52 @@ function gauss(r) {
   while (!v) v = r();
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
-const MK = (() => { const r = rng(777); return Array.from({ length: 2160 }, () => gauss(r)); })();
-function walk(a, n, seed, k, mkt) {
-  const r = rng(seed); let x = 0; const lg = [0];
-  for (let i = 1; i < n; i++) {
-    x = x * 0.9992 + (mkt ? a.beta * MK[i % MK.length] * 0.0055 : 0) + gauss(r) * a.vol * (mkt ? 0.75 : k);
-    lg.push(x);
-  }
-  const e = lg[n - 1];
-  return lg.map((v) => a.p * Math.exp(v - e));
-}
-
 /* ---------- semesta aset multi-pasar (Kripto + Emas + 30 Saham IDX) ---------- */
 const CRYPTO_SEEDS = [
-  { id: 'BTC', name: 'Bitcoin', cat: 'Layer 1', market: 'CRYPTO', sym: 'BTCUSDT', sup: 20.1e6, p: 92000, vol: 0.006, beta: 1, cap: 1850, seed: 11 },
-  { id: 'ETH', name: 'Ethereum', cat: 'Layer 1', market: 'CRYPTO', sym: 'ETHUSDT', sup: 120.7e6, p: 3200, vol: 0.008, beta: 1.2, cap: 390, seed: 23 },
-  { id: 'BNB', name: 'BNB', cat: 'Exchange', market: 'CRYPTO', sym: 'BNBUSDT', sup: 140e6, p: 660, vol: 0.007, beta: 0.8, cap: 96, seed: 35 },
-  { id: 'SOL', name: 'Solana', cat: 'Layer 1', market: 'CRYPTO', sym: 'SOLUSDT', sup: 600e6, p: 185, vol: 0.011, beta: 1.4, cap: 88, seed: 47 },
-  { id: 'XRP', name: 'XRP', cat: 'Pembayaran', market: 'CRYPTO', sym: 'XRPUSDT', sup: 60e9, p: 2.15, vol: 0.010, beta: 0.9, cap: 120, seed: 59 },
-  { id: 'DOGE', name: 'Dogecoin', cat: 'Meme', market: 'CRYPTO', sym: 'DOGEUSDT', sup: 150e9, p: 0.32, vol: 0.013, beta: 1.3, cap: 48, seed: 61 },
-  { id: 'ADA', name: 'Cardano', cat: 'Layer 1', market: 'CRYPTO', sym: 'ADAUSDT', sup: 36e9, p: 0.85, vol: 0.010, beta: 1.1, cap: 30, seed: 73 },
-  { id: 'AVAX', name: 'Avalanche', cat: 'Layer 1', market: 'CRYPTO', sym: 'AVAXUSDT', sup: 420e6, p: 35, vol: 0.011, beta: 1.3, cap: 15, seed: 83 },
-  { id: 'LINK', name: 'Chainlink', cat: 'Oracle', market: 'CRYPTO', sym: 'LINKUSDT', sup: 650e6, p: 21, vol: 0.010, beta: 1.1, cap: 14, seed: 97 },
-  { id: 'DOT', name: 'Polkadot', cat: 'Layer 1', market: 'CRYPTO', sym: 'DOTUSDT', sup: 1.6e9, p: 6.8, vol: 0.010, beta: 1.1, cap: 11, seed: 101 },
-  { id: 'XAU', name: 'Emas (per gram)', cat: 'Komoditas', market: 'KOMODITAS', sym: 'PAXGUSDT', sup: 0, p: 92, vol: 0.0015, beta: 0.05, cap: 0, seed: 113 },
+  { id: 'BTC', name: 'Bitcoin', cat: 'Layer 1', market: 'CRYPTO', sym: 'BTCUSDT' },
+  { id: 'ETH', name: 'Ethereum', cat: 'Layer 1', market: 'CRYPTO', sym: 'ETHUSDT' },
+  { id: 'BNB', name: 'BNB', cat: 'Exchange', market: 'CRYPTO', sym: 'BNBUSDT' },
+  { id: 'SOL', name: 'Solana', cat: 'Layer 1', market: 'CRYPTO', sym: 'SOLUSDT' },
+  { id: 'XRP', name: 'XRP', cat: 'Pembayaran', market: 'CRYPTO', sym: 'XRPUSDT' },
+  { id: 'DOGE', name: 'Dogecoin', cat: 'Meme', market: 'CRYPTO', sym: 'DOGEUSDT' },
+  { id: 'ADA', name: 'Cardano', cat: 'Layer 1', market: 'CRYPTO', sym: 'ADAUSDT' },
+  { id: 'AVAX', name: 'Avalanche', cat: 'Layer 1', market: 'CRYPTO', sym: 'AVAXUSDT' },
+  { id: 'LINK', name: 'Chainlink', cat: 'Oracle', market: 'CRYPTO', sym: 'LINKUSDT' },
+  { id: 'DOT', name: 'Polkadot', cat: 'Layer 1', market: 'CRYPTO', sym: 'DOTUSDT' },
+  { id: 'XAU', name: 'Emas (per gram)', cat: 'Komoditas', market: 'KOMODITAS', sym: 'PAXGUSDT' },
 ];
 
 const IDX_SEEDS = [
-  { id: 'BBCA', name: 'Bank Central Asia', cat: 'Perbankan', pIdr: 8900, capT: 980, seed: 201 },
-  { id: 'BBRI', name: 'Bank Rakyat Indonesia', cat: 'Perbankan', pIdr: 4100, capT: 640, seed: 203 },
-  { id: 'BMRI', name: 'Bank Mandiri', cat: 'Perbankan', pIdr: 5600, capT: 560, seed: 205 },
-  { id: 'BBNI', name: 'Bank Negara Indonesia', cat: 'Perbankan', pIdr: 4450, capT: 190, seed: 207 },
-  { id: 'BRIS', name: 'Bank Syariah Indonesia', cat: 'Perbankan', pIdr: 2800, capT: 130, seed: 209 },
-  { id: 'TLKM', name: 'Telkom Indonesia', cat: 'Telekomunikasi', pIdr: 2700, capT: 280, seed: 211 },
-  { id: 'ISAT', name: 'Indosat Ooredoo', cat: 'Telekomunikasi', pIdr: 2450, capT: 82, seed: 213 },
-  { id: 'EXCL', name: 'XL Axiata', cat: 'Telekomunikasi', pIdr: 2250, capT: 30, seed: 215 },
-  { id: 'ASII', name: 'Astra International', cat: 'Otomotif & Industri', pIdr: 4950, capT: 205, seed: 217 },
-  { id: 'UNTR', name: 'United Tractors', cat: 'Alat Berat & Energi', pIdr: 25400, capT: 98, seed: 219 },
-  { id: 'ADRO', name: 'Alamtri Resources', cat: 'Energi', pIdr: 2350, capT: 78, seed: 221 },
-  { id: 'PTBA', name: 'Bukit Asam', cat: 'Energi', pIdr: 2700, capT: 32, seed: 223 },
-  { id: 'ITMG', name: 'Indo Tambangraya', cat: 'Energi', pIdr: 25800, capT: 29, seed: 225 },
-  { id: 'PGAS', name: 'Perusahaan Gas Negara', cat: 'Energi', pIdr: 1580, capT: 39, seed: 227 },
-  { id: 'MEDC', name: 'Medco Energi', cat: 'Energi', pIdr: 1120, capT: 33, seed: 229 },
-  { id: 'ANTM', name: 'Aneka Tambang', cat: 'Logam & Mineral', pIdr: 1550, capT: 38, seed: 231 },
-  { id: 'INCO', name: 'Vale Indonesia', cat: 'Logam & Mineral', pIdr: 3600, capT: 40, seed: 233 },
-  { id: 'MDKA', name: 'Merdeka Copper Gold', cat: 'Logam & Mineral', pIdr: 1750, capT: 52, seed: 235 },
-  { id: 'AMMN', name: 'Amman Mineral', cat: 'Logam & Mineral', pIdr: 7900, capT: 590, seed: 237 },
-  { id: 'BREN', name: 'Barito Renewables', cat: 'Energi Terbarukan', pIdr: 6800, capT: 880, seed: 239 },
-  { id: 'TPIA', name: 'Chandra Asri Pacific', cat: 'Petrokimia', pIdr: 7400, capT: 640, seed: 241 },
-  { id: 'ICBP', name: 'Indofood CBP', cat: 'Konsumer', pIdr: 11200, capT: 132, seed: 243 },
-  { id: 'INDF', name: 'Indofood Sukses Makmur', cat: 'Konsumer', pIdr: 7300, capT: 64, seed: 245 },
-  { id: 'UNVR', name: 'Unilever Indonesia', cat: 'Konsumer', pIdr: 1850, capT: 72, seed: 247 },
-  { id: 'KLBF', name: 'Kalbe Farma', cat: 'Kesehatan', pIdr: 1520, capT: 74, seed: 249 },
-  { id: 'CPIN', name: 'Charoen Pokphand', cat: 'Konsumer', pIdr: 4850, capT: 81, seed: 251 },
-  { id: 'GOTO', name: 'GoTo Gojek Tokopedia', cat: 'Teknologi', pIdr: 74, capT: 78, seed: 253 },
-  { id: 'PGEO', name: 'Pertamina Geothermal', cat: 'Energi Terbarukan', pIdr: 960, capT: 46, seed: 255 },
-  { id: 'SMGR', name: 'Semen Indonesia', cat: 'Bahan Bangunan', pIdr: 3150, capT: 26, seed: 257 },
-  { id: 'BSDE', name: 'Bumi Serpong Damai', cat: 'Properti', pIdr: 980, capT: 24, seed: 259 },
+  { id: 'BBCA', name: 'Bank Central Asia', cat: 'Perbankan' },
+  { id: 'BBRI', name: 'Bank Rakyat Indonesia', cat: 'Perbankan' },
+  { id: 'BMRI', name: 'Bank Mandiri', cat: 'Perbankan' },
+  { id: 'BBNI', name: 'Bank Negara Indonesia', cat: 'Perbankan' },
+  { id: 'BRIS', name: 'Bank Syariah Indonesia', cat: 'Perbankan' },
+  { id: 'TLKM', name: 'Telkom Indonesia', cat: 'Telekomunikasi' },
+  { id: 'ISAT', name: 'Indosat Ooredoo', cat: 'Telekomunikasi' },
+  { id: 'EXCL', name: 'XL Axiata', cat: 'Telekomunikasi' },
+  { id: 'ASII', name: 'Astra International', cat: 'Otomotif & Industri' },
+  { id: 'UNTR', name: 'United Tractors', cat: 'Alat Berat & Energi' },
+  { id: 'ADRO', name: 'Alamtri Resources', cat: 'Energi' },
+  { id: 'PTBA', name: 'Bukit Asam', cat: 'Energi' },
+  { id: 'ITMG', name: 'Indo Tambangraya', cat: 'Energi' },
+  { id: 'PGAS', name: 'Perusahaan Gas Negara', cat: 'Energi' },
+  { id: 'MEDC', name: 'Medco Energi', cat: 'Energi' },
+  { id: 'ANTM', name: 'Aneka Tambang', cat: 'Logam & Mineral' },
+  { id: 'INCO', name: 'Vale Indonesia', cat: 'Logam & Mineral' },
+  { id: 'MDKA', name: 'Merdeka Copper Gold', cat: 'Logam & Mineral' },
+  { id: 'AMMN', name: 'Amman Mineral', cat: 'Logam & Mineral' },
+  { id: 'BREN', name: 'Barito Renewables', cat: 'Energi Terbarukan' },
+  { id: 'TPIA', name: 'Chandra Asri Pacific', cat: 'Petrokimia' },
+  { id: 'ICBP', name: 'Indofood CBP', cat: 'Konsumer' },
+  { id: 'INDF', name: 'Indofood Sukses Makmur', cat: 'Konsumer' },
+  { id: 'UNVR', name: 'Unilever Indonesia', cat: 'Konsumer' },
+  { id: 'KLBF', name: 'Kalbe Farma', cat: 'Kesehatan' },
+  { id: 'CPIN', name: 'Charoen Pokphand', cat: 'Konsumer' },
+  { id: 'GOTO', name: 'GoTo Gojek Tokopedia', cat: 'Teknologi' },
+  { id: 'PGEO', name: 'Pertamina Geothermal', cat: 'Energi Terbarukan' },
+  { id: 'SMGR', name: 'Semen Indonesia', cat: 'Bahan Bangunan' },
+  { id: 'BSDE', name: 'Bumi Serpong Damai', cat: 'Properti' },
 ];
 
 const ASSETS = [];
@@ -197,23 +186,13 @@ function initAsset(a) {
   if (a.market === 'IDX') {
     a.freq = '1d';
     a.sym = a.id + '.JK';
-    a.p = a.pIdr / RATE;
-    a.priceIdr = a.pIdr;
-    a.vol = 0.018;
-    a.beta = 0.6;
-    a.cap = (a.capT * 1e12) / RATE / 1e9; // USD billions
-    const s = walk(a, 65, a.seed, 1, false);
-    a.s = s;
-    a.live = s.slice(-30);
-    a.price = s[s.length - 1];
-    a.priceIdr = Math.round(a.price * RATE);
-    a.valIdr = (a.capT * 1e9) * 0.6;
+    // Belum ada angka sampai data asli dari Yahoo Finance masuk (tidak ada harga karangan)
+    a.s = []; a.live = []; a.price = 0; a.priceIdr = 0; a.valIdr = 0;
     a.loaded = false;
   } else {
     a.freq = '1h';
-    a.s = walk(a, 2160, a.seed, 1, true);
-    a.live = walk(a, 120, a.seed * 7, 0.18, false);
-    a.price = a.s[a.s.length - 1];
+    // Belum ada angka sampai data asli dari Binance masuk
+    a.s = []; a.live = []; a.price = 0;
     a.loaded = false;
     BYSYM[a.sym] = a;
   }
@@ -226,8 +205,7 @@ IDX_SEEDS.forEach((x) => initAsset({ ...x, market: 'IDX' }));
 
 const isReady = (a) => {
   if (!a) return false;
-  if (a.market === 'IDX') return a.loaded || NET.idx === 'sim';
-  return a.loaded || NET.crypto === 'sim';
+  return !!a.loaded && a.s && a.s.length > 1 && a.price > 0;
 };
 
 /* ---------- indikator teknikal, Fibo, Candle & statistik ---------- */
@@ -291,15 +269,14 @@ function volDaily(a, days = 30) {
   return Math.sqrt(avg(r.map((x) => (x - m) * (x - m))));
 }
 
+// Nilai transaksi nyata dalam USD: saham IDX = nilai transaksi hari terakhir (Yahoo),
+// kripto = jumlah quote volume 24 jam terakhir (Binance). Dipakai untuk ukuran peta pasar.
 const capNow = (a) => {
-  if (a.market === 'IDX') return a.capT ? (a.capT * 1e12) / RATE : 0;
-  return a.sup ? a.sup * a.price : a.cap * 1e9 * (a.price / (a.p || 1));
+  if (!isReady(a)) return 0;
+  if (a.market === 'IDX') return (a.valIdr || 0) / RATE;
+  return a.qv ? sum(a.qv.slice(-24)) : 0;
 };
 
-const wick = (a, i) => {
-  const h = Math.sin((a.seed * 131 + i) * 12.9898) * 43758.5453;
-  return h - Math.floor(h);
-};
 
 function detectCandlesClient(bars) {
   const out = [];
@@ -343,12 +320,16 @@ function computeTech(a) {
   }
   // Hitung on-the-fly untuk Kripto / Emas / fallback
   const dc = dailyCloses(a, 60);
+  // Candle harian asli dari data per jam Binance (high/low sungguhan, tanpa sumbu karangan)
   const bars = [];
-  for (let i = 0; i < dc.length; i++) {
-    const o = i > 0 ? dc[i - 1] : dc[i];
-    const c = dc[i];
-    const spread = Math.max(Math.abs(c - o), c * 0.012);
-    bars.push({ o, h: Math.max(o, c) + spread * 0.35, l: Math.min(o, c) - spread * 0.35, c });
+  const n = a.s.length;
+  for (let d = 59; d >= 0; d--) {
+    const end = n - d * 24, start = Math.max(0, end - 24);
+    if (end <= 0) continue;
+    const c = a.s[end - 1], o = start > 0 ? a.s[start - 1] : a.s[start];
+    const h = a.hi ? Math.max(...a.hi.slice(start, end)) : Math.max(...a.s.slice(start, end), o);
+    const l = a.lo ? Math.min(...a.lo.slice(start, end)) : Math.min(...a.s.slice(start, end), o);
+    bars.push({ o, h, l, c });
   }
   const look = bars.slice(-46, -1);
   let swingHi = -Infinity, swingLo = Infinity, hiIdx = 0, loIdx = 0;
@@ -404,7 +385,7 @@ function computeTech(a) {
     return { upDays, bigUp, activeDays: Math.round(upDays * 0.8), ret: sl[sl.length - 1] / sl[0] - 1, winRate: +(upDays / Math.max(1, sl.length - 1)).toFixed(2) };
   };
 
-  const valUsd = a.qv ? sum(a.qv.slice(-24)) : (capNow(a) * 0.03);
+  const valUsd = a.qv ? sum(a.qv.slice(-24)) : 0;
   return {
     swingHi, swingLo, fiboPos, fiboZone, fiboLevels, candles,
     rsi14: +rsi14.toFixed(1), ma20, atrPct,
@@ -416,7 +397,8 @@ function computeTech(a) {
 }
 
 function sentiment() {
-  const cs = ASSETS.filter((a) => a.market === 'CRYPTO');
+  const cs = ASSETS.filter((a) => a.market === 'CRYPTO' && isReady(a));
+  if (!cs.length) return 50;
   const c1 = avg(cs.map((a) => chg(a, 1))), c7 = avg(cs.map((a) => chg(a, 7)));
   const up = cs.filter((a) => chg(a, 1) > 0).length / Math.max(1, cs.length);
   const v = avg(cs.map((a) => volDaily(a, 14)));
@@ -645,7 +627,7 @@ function flip(el, text) {
 
 const TAPE_IDS = ['BBCA', 'BBRI', 'BMRI', 'TLKM', 'ASII', 'GOTO', 'BREN', 'ADRO', 'BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'XAU'];
 function buildTape() {
-  const list = TAPE_IDS.map((id) => A[id]).filter(Boolean);
+  const list = TAPE_IDS.map((id) => A[id]).filter((a) => a && isReady(a));
   const one = list.map((a) => `<span class="ti" data-act="sel-jump" data-id="${a.id}"><b>${a.id}</b><span class="mk">${a.market === 'IDX' ? 'IDX' : a.market === 'KOMODITAS' ? 'AU' : 'CR'}</span><span class="num" data-p="${a.id}"></span><span class="num" data-c24="${a.id}"></span></span>`).join('');
   $('#tape').innerHTML = one + one;
 }
@@ -675,6 +657,7 @@ function updatePrices() {
 
 /* ---------- data makro & IDX & Binance & Berita ---------- */
 const MACRO = {
+  ok: false,
   items: [],
   regimes: {
     daily: { score: 50, regime: 'Transisi', riskLevel: 'Moderat', exposure: 45 },
@@ -710,14 +693,13 @@ function rescaleIdxUsd() {
     a.hi = a.barsRaw.map((b) => b[2] / RATE);
     a.lo = a.barsRaw.map((b) => b[3] / RATE);
     a.live = a.s.slice(-30);
-    a.cap = a.capT ? (a.capT * 1e12) / RATE / 1e9 : 0;
   });
 }
 
 function ingestIdxItem(d) {
   let a = A[d.id];
   if (!a) {
-    a = { id: d.id, name: d.name || d.id, cat: d.sector || 'IDX', market: 'IDX', sym: d.sym || d.id + '.JK', pIdr: d.price, capT: d.capT || 0, seed: 300 + ASSETS.length * 7 };
+    a = { id: d.id, name: d.name || d.id, cat: d.sector || 'IDX', market: 'IDX', sym: d.sym || d.id + '.JK' };
     initAsset(a);
   }
   a.name = d.name || a.name;
@@ -848,7 +830,8 @@ async function loadIDX() {
     j.items.forEach(ingestIdxItem);
     NET.idx = 'live'; NET.errIdx = false;
   } catch (e) {
-    NET.idx = 'sim'; NET.errIdx = true;
+    NET.idx = 'err'; NET.errIdx = true;
+    setTimeout(loadIDX, 60000);
   }
   syncSrc();
   if (LL.onDataUpdate) LL.onDataUpdate('idx');
@@ -885,25 +868,15 @@ async function loadMacro() {
     MACRO.regimes = j.regimes;
     MACRO.narrative = j.narrative;
     MACRO.at = j.at || Date.now();
+    MACRO.ok = true;
     const idrIt = j.items.find((x) => x.id === 'USDIDR');
     if (idrIt && idrIt.price > 10000 && idrIt.price < 30000) { RATE = Math.round(idrIt.price); rescaleIdxUsd(); }
     NET.macro = 'live';
   } catch (e) {
-    // Fallback indikator makro contoh jika dijalankan tanpa Netlify Functions
-    NET.macro = 'sim';
-    if (!MACRO.items.length) {
-      MACRO.items = [
-        { id: 'IHSG', name: 'IHSG (IDX Composite)', cat: 'Lokal', unit: 'pts', price: 7120, c1d: -0.004, c5d: -0.012, c21d: -0.025, aboveMa20: false, spark: [7280, 7240, 7200, 7180, 7150, 7120] },
-        { id: 'SPX', name: 'S&P 500', cat: 'Global', unit: 'pts', price: 5850, c1d: 0.003, c5d: 0.009, c21d: 0.018, aboveMa20: true, spark: [5740, 5770, 5795, 5810, 5830, 5850] },
-        { id: 'VIX', name: 'VIX (Indeks Volatilitas)', cat: 'Risiko', unit: 'idx', price: 19.4, c1d: 0.02, c5d: 0.05, c21d: 0.08, aboveMa20: true, spark: [17.2, 17.8, 18.5, 19.1, 18.9, 19.4] },
-        { id: 'USDIDR', name: 'Kurs USD / IDR', cat: 'Kurs', unit: 'Rp', price: RATE, c1d: 0.002, c5d: 0.006, c21d: 0.011, aboveMa20: true, spark: [RATE - 180, RATE - 120, RATE - 90, RATE - 50, RATE - 20, RATE] },
-        { id: 'DXY', name: 'Indeks Dolar AS (DXY)', cat: 'Kurs', unit: 'idx', price: 104.2, c1d: 0.001, c5d: 0.004, c21d: 0.009, aboveMa20: true, spark: [103.2, 103.5, 103.7, 103.9, 104.1, 104.2] },
-        { id: 'US10Y', name: 'Imbal Hasil US 10Y', cat: 'Obligasi', unit: '%', price: 4.35, c1d: 0.005, c5d: 0.012, c21d: 0.02, aboveMa20: true, spark: [4.22, 4.25, 4.28, 4.30, 4.32, 4.35] },
-        { id: 'OIL', name: 'Minyak Mentah WTI', cat: 'Komoditas', unit: '$', price: 71.5, c1d: -0.008, c5d: -0.015, c21d: 0.01, aboveMa20: false, spark: [73.0, 72.8, 72.1, 71.9, 71.7, 71.5] },
-        { id: 'GOLD', name: 'Emas Spot Global', cat: 'Komoditas', unit: '$', price: 2740, c1d: 0.004, c5d: 0.014, c21d: 0.032, aboveMa20: true, spark: [2650, 2675, 2690, 2710, 2725, 2740] },
-      ];
-      MACRO.narrative = 'Mode pratinjau lokal (tanpa Netlify Function): menampilkan indikator makro contoh. Deploy ke Netlify atau jalankan server lokal untuk data makro langsung dari Yahoo Finance.';
-    }
+    // Tidak ada angka contoh: tampilkan status gagal dan coba lagi otomatis
+    NET.macro = 'err';
+    if (!MACRO.ok) MACRO.narrative = 'Data makro belum bisa dimuat dari Yahoo Finance. Mencoba lagi otomatis tiap menit.';
+    setTimeout(loadMacro, 60000);
   }
   syncRailRegime();
   if (LL.onDataUpdate) LL.onDataUpdate('macro');
@@ -911,6 +884,7 @@ async function loadMacro() {
 
 function syncRailRegime() {
   const el = $('#rail-regime'); if (!el) return;
+  if (!MACRO.ok) { el.hidden = true; return; }
   const reg = MACRO.regimes[MACRO.tf] || MACRO.regimes.weekly;
   const c = reg.regime === 'Bull' ? 'up' : reg.regime === 'Bear' ? 'down' : 'warn';
   el.hidden = false;
@@ -925,8 +899,7 @@ async function goLive() {
     NET.crypto = 'live'; NET.errCrypto = false; NET.last = Date.now();
     openWS();
   } catch (e) {
-    NET.crypto = 'sim'; NET.errCrypto = true;
-    ASSETS.filter((a) => a.market !== 'IDX').forEach((a) => { delete a.hi; delete a.lo; delete a.qv; });
+    NET.crypto = 'err'; NET.errCrypto = true;
     setTimeout(goLive, 60000);
   }
   syncSrc();
@@ -983,10 +956,10 @@ function syncSrc() {
   const parts = [];
   if (NET.idx === 'live') parts.push('IDX live');
   else if (NET.idx === 'conn') parts.push('IDX…');
-  else parts.push('IDX sim');
+  else parts.push('IDX gagal, coba lagi');
   if (NET.crypto === 'live') parts.push('Binance live');
   else if (NET.crypto === 'conn') parts.push('Binance…');
-  else parts.push('Kripto sim');
+  else parts.push('Binance gagal, coba lagi');
   sm.textContent = 'WIB · ' + parts.join(' · ');
 
   f.innerHTML = 'Data publik: Saham IDX &amp; Makro via Yahoo Finance (server cache 5 mnt), Kripto &amp; Emas (PAXG/31,1035) langsung dari Binance, kurs via <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">ExchangeRate-API</a>, berita &amp; sentimen dari RSS media Indonesia &amp; kripto. Semua analisis, simulator, dan kalkulator bersifat edukatif dan bukan saran keuangan.';
@@ -1016,7 +989,7 @@ Object.assign(LL, {
   $, $$, store, nf, pct, cls, clamp, sum, avg, num, esc, RM, toast, armed, vh, fld, tile,
   getRate, getCur, setCurVal, toDisp, toUsd, money, moneyAsset, compact, compactIdr, axisMoney, inVal, rp,
   START_USD, FEE_CRYPTO, FEE_IDX, NET, MACRO, NEWS, ASSETS, A, BYSYM, isReady,
-  rng, gauss, sma, rsi, chg, dailyCloses, volDaily, capNow, wick, computeTech, sentiment, sLabel,
+  rng, gauss, sma, rsi, chg, dailyCloses, volDaily, capNow, computeTech, sentiment, sLabel,
   drawChart, drawCandles, spark, gauge, squarify, donut, flip, buildTape, updatePrices,
   goLive, loadIDX, loadMacro, loadNews, loadFng, loadStockOnDemand, pollCryptoPrices, bget, syncSrc, syncRailRegime,
   dlCSV, pushNote, agoH, agoD, agoN, fngLabel,

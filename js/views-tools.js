@@ -4,13 +4,13 @@ const LL = window.LL;
 const {
   $, $$, store, nf, pct, cls, clamp, sum, avg, num, esc, toast, vh, fld, tile,
   getRate, getCur, toDisp, toUsd, money, moneyAsset, compact, axisMoney, inVal, rp,
-  START_USD, FEE_CRYPTO, FEE_IDX, NET, MACRO, ASSETS, A,
+  START_USD, FEE_CRYPTO, FEE_IDX, NET, MACRO, ASSETS, A, isReady,
   rng, gauss, sma, rsi, chg, dailyCloses, drawChart, donut, dlCSV, agoD,
 } = LL;
 
 const assetOpts = (selId) => {
-  const idx = ASSETS.filter((a) => a.market === 'IDX');
-  const cr = ASSETS.filter((a) => a.market !== 'IDX');
+  const idx = ASSETS.filter((a) => a.market === 'IDX' && isReady(a));
+  const cr = ASSETS.filter((a) => a.market !== 'IDX' && isReady(a));
   return `<optgroup label="Saham IDX (BEI)">${idx.map((a) => `<option value="${a.id}" ${a.id === selId ? 'selected' : ''}>${a.id} · ${esc(a.name)}</option>`).join('')}</optgroup>` +
     `<optgroup label="Kripto &amp; Emas">${cr.map((a) => `<option value="${a.id}" ${a.id === selId ? 'selected' : ''}>${a.id} · ${esc(a.name)}</option>`).join('')}</optgroup>`;
 };
@@ -24,18 +24,11 @@ let PT = store.get('pft', {});
 let pfEdit = null;
 let pfBuilt = false;
 
-if (!PF || !Array.isArray(PF)) {
-  PF = [
-    { id: 'BBCA', qty: 300, avg: 8500 / getRate() },
-    { id: 'BBRI', qty: 800, avg: 4200 / getRate() },
-    { id: 'BTC', qty: 0.03, avg: 82000 },
-    { id: 'XAU', qty: 20, avg: 84 },
-  ];
-}
+if (!PF || !Array.isArray(PF)) PF = []; // mulai kosong: isi dengan posisi kamu sendiri
 const savePF = () => { store.set('pf', PF); store.set('pfs', false); pfSample = false; };
 
 function pfRows() {
-  const valid = PF.filter((h) => A[h.id]);
+  const valid = PF.filter((h) => A[h.id] && isReady(A[h.id]));
   const tot = sum(valid.map((h) => h.qty * A[h.id].price)) || 1;
   return valid.map((h) => {
     const a = A[h.id], v = h.qty * a.price, c = h.qty * h.avg, pl = v - c;
@@ -97,7 +90,7 @@ function renderPortofolio(force) {
   if (pfBuilt && !force) { fillPF(true); return; }
   pfBuilt = true;
   $('#v-portofolio').innerHTML = `${vh('Buku', 'portofolio', 'lintas aset', 'Pantau saham IDX, kripto, dan emas dalam satu neraca. Cek kesesuaian eksposur terhadap regime risiko makro, hitung VaR 95%, korelasi antar aset, dan rebalancing.')}
-  ${pfSample ? '<p class="notice" id="pf-note">Ini data contoh multi-aset (BBCA, BBRI, BTC, XAU). Ubah atau hapus sesuai posisi kamu — tersimpan lokal di browser ini.</p>' : ''}
+  ${!PF.length ? '<p class="notice" id="pf-note">Portofolio masih kosong. Tambahkan posisi kamu di bawah; nilainya dihitung dari harga pasar asli dan tersimpan di browser ini.</p>' : ''}
   <div id="pf-macro-banner"></div>
   <div class="ledger" id="pf-sum" style="margin-top:18px"></div>
   <div class="grid2 sec">
@@ -142,6 +135,8 @@ function renderPortofolio(force) {
 
 function fillPF(light) {
   if (!$('#pf-sum')) return;
+  const waiting = PF.filter((h) => A[h.id] && !isReady(A[h.id])).map((h) => h.id);
+  { let wn = $('#pf-wait'); if (!wn) { wn = document.createElement('p'); wn.id = 'pf-wait'; wn.className = 'notice'; $('#pf-sum').before(wn); } wn.hidden = !waiting.length; wn.textContent = waiting.length ? 'Menunggu harga pasar asli untuk: ' + waiting.join(', ') + '. Posisi ini belum dihitung.' : ''; }
   const rows = pfRows(), tot = sum(rows.map((r) => r.v)), cost = sum(rows.map((r) => r.c)), pl = tot - cost, day = sum(rows.map((r) => r.day));
   $$('.cur-l').forEach((e) => { e.textContent = getCur(); });
 
@@ -280,6 +275,7 @@ function execute(id, side, qty, price, type, reserved, avgIn, meta) {
 
 function placeOrder() {
   const id = $('#so-a').value, a = A[id]; if (!a) return;
+  if (!isReady(a)) { toast('Harga ' + id + ' belum termuat dari pasar, tunggu sebentar', 'bad'); return; }
   let qty = num('so-q');
   const lim = SS.type === 'limit', px = lim ? toUsd(num('so-p')) : a.price;
   if (!(qty > 0)) { const nom = toUsd(num('so-n')); if (nom > 0) qty = nom / px; }
@@ -316,6 +312,7 @@ function checkOrders() {
   let ch = false;
   SIM.orders = SIM.orders.filter((o) => {
     if (!A[o.id]) return false;
+    if (!isReady(A[o.id])) return true;
     const p = A[o.id].price, hit = o.side === 'buy' ? p <= o.price : p >= o.price;
     if (!hit) return true;
     execute(o.id, o.side, o.qty, o.price, 'limit', true, o.avg, { sl: o.sl, tp: o.tp, note: o.note });
@@ -323,7 +320,7 @@ function checkOrders() {
     ch = true; return false;
   });
   for (const id in SIM.pos) {
-    const p = SIM.pos[id]; if (!A[id] || p.qty <= 1e-12 || (!p.sl && !p.tp)) continue;
+    const p = SIM.pos[id]; if (!A[id] || !isReady(A[id]) || p.qty <= 1e-12 || (!p.sl && !p.tp)) continue;
     const pr = A[id].price;
     if (p.sl && pr <= p.sl) { execute(id, 'sell', p.qty, pr, 'SL', false); toast(`Stop loss ${id} terpicu di ${moneyAsset(A[id], pr)}`, 'bad'); ch = true; }
     else if (p.tp && pr >= p.tp) { execute(id, 'sell', p.qty, pr, 'TP', false); toast(`Target profit ${id} tercapai di ${moneyAsset(A[id], pr)}`, 'good'); ch = true; }
@@ -331,14 +328,15 @@ function checkOrders() {
   if (ch) { saveSim(); fillSim(); }
 }
 
+const simPricesReady = () => Object.keys(SIM.pos).every((id) => !A[id] || isReady(A[id])) && SIM.orders.every((o) => !A[o.id] || isReady(A[o.id]));
 function recordEq(n) {
   if (n % 4) return;
+  if (!simPricesReady()) return; // jangan catat nilai akun sebelum harga asli masuk
   const e = equity(); SIM.eq.push(e); if (SIM.eq.length > 300) SIM.eq.shift();
   if (e > SIM.peak) SIM.peak = e; SIM.mdd = Math.max(SIM.mdd, 1 - e / (SIM.peak || 1));
   if (n % 20 === 0) saveSim();
 }
 
-const RIVALS = [['Si Sabar', 0.124], ['HODL Hari', 0.081], ['Mbak DCA', 0.057], ['Swing IDX', 0.044], ['Bang Altcoin', -0.046], ['YOLO Yoga', -0.189]];
 
 function renderSimulator(force) {
   if (simBuilt && !force) { fillSim(); return; }
@@ -378,7 +376,7 @@ function renderSimulator(force) {
     </div>
     <div class="grid2 sec">
       <div><div class="sh"><h3>Riwayat transaksi</h3><button class="btn sm ghost" data-act="csv-j">Unduh CSV</button></div><div class="scroll"><table id="sim-his"></table></div></div>
-      <div><div class="sh"><h3>Papan peringkat</h3><span class="sub">pembanding simulasi</span></div><table id="sim-lb"></table></div>
+      <div><div class="sh"><h3>Statistik akun</h3><span class="sub">dari transaksimu sendiri</span></div><table id="sim-lb"></table></div>
     </div>
   </div>
   <div id="sim-journal" ${SS.tab !== 'journal' ? 'hidden' : ''}>
@@ -463,8 +461,11 @@ function fillSim() {
     }).join('') : '<tr><td colspan="6" class="sub">Belum ada posisi terbuka.</td></tr>'
   }</tbody>`;
   $('#sim-ord').innerHTML = SIM.orders.length ? SIM.orders.map((o) => `<li><span><b>${o.side === 'buy' ? 'Beli' : 'Jual'} ${o.id}</b> ${nf(o.qty, A[o.id]?.market === 'IDX' ? 0 : 6)} @ <span class="num">${moneyAsset(A[o.id], o.price)}</span></span><button class="btn sm ghost" data-act="so-cancel" data-i="${o.oid}">Batal</button></li>`).join('') : '<li class="sub">Tidak ada order limit.</li>';
-  const lb = [...RIVALS.map((r) => ({ n: r[0], r: r[1] })), { n: 'Kamu', r: ret, me: true }].sort((a, b) => b.r - a.r);
-  $('#sim-lb').innerHTML = `<tbody>${lb.map((x, i) => `<tr class="${x.me ? 'sel' : ''}"><td class="num">${i + 1}</td><td>${x.n}</td><td class="r num ${cls(x.r)}">${pct(x.r, 1)}</td></tr>`).join('')}</tbody>`;
+  { const closed = SIM.trades.filter((t) => t.pl !== null && t.pl !== undefined), gw = sum(closed.filter((t) => t.pl > 0).map((t) => t.pl)), gl = -sum(closed.filter((t) => t.pl < 0).map((t) => t.pl));
+    const rows = [['Return akun', `<span class="${cls(ret)}">${pct(ret, 2)}</span>`], ['Jumlah transaksi', nf(SIM.trades.length)], ['Posisi ditutup', nf(closed.length)],
+      ['Win rate', closed.length ? nf(closed.filter((t) => t.pl > 0).length / closed.length * 100, 0) + '%' : '—'], ['Profit factor', gl > 0 ? nf(gw / gl, 2) : (gw > 0 ? '∞' : '—')],
+      ['Total biaya', money(SIM.fees || 0)], ['Drawdown maks.', SIM.mdd ? '−' + nf(SIM.mdd * 100, 1) + '%' : '—']];
+    $('#sim-lb').innerHTML = `<tbody>${rows.map((r) => `<tr><td>${r[0]}</td><td class="r num">${r[1]}</td></tr>`).join('')}</tbody>`; }
   $('#sim-his').innerHTML = `<thead><tr><th>Waktu</th><th>Aksi</th><th class="r">Harga</th><th class="r">U/R</th><th class="hide-s">Catatan</th></tr></thead><tbody>${
     SIM.trades.length ? SIM.trades.slice(0, 12).map((t) => `<tr><td class="num">${new Date(t.t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</td><td class="${t.side === 'buy' ? 'up' : 'down'}">${t.side === 'buy' ? 'Beli' : 'Jual'} ${t.id}${t.type !== 'market' ? ' (' + t.type + ')' : ''}</td><td class="r num">${moneyAsset(A[t.id], t.price)}</td><td class="r num ${cls(t.pl)}">${t.pl === null ? '—' : money(t.pl, true)}</td><td class="hide-s sub">${esc(t.note || '')}</td></tr>`).join('') : '<tr><td colspan="5" class="sub">Belum ada transaksi.</td></tr>'
   }</tbody>`;
@@ -555,7 +556,7 @@ function labAll() {
 }
 
 function labBT() {
-  const a = A[$('#bt-a').value]; if (!a) return;
+  const a = A[$('#bt-a').value]; if (!a || !isReady(a)) { const r = $('#bt-res'); if (r) r.innerHTML = '<p class="sub">Menunggu data harga asli…</p>'; return; }
   BT_CFG.asset = a.id;
   const days = +$('#bt-d').value || 60, strat = $('#bt-s').value;
   BT_CFG.strat = strat;
@@ -632,8 +633,8 @@ function labMC() {
 }
 
 function labCMP() {
-  const d = +$('#cmp-d').value || 30, ids = CMP.ids.filter((x) => A[x]);
-  const topAssets = [...ASSETS.filter((a) => a.market === 'IDX').slice(0, 12), ...ASSETS.filter((a) => a.market !== 'IDX')];
+  const d = +$('#cmp-d').value || 30, ids = CMP.ids.filter((x) => A[x] && isReady(A[x]));
+  const topAssets = [...ASSETS.filter((a) => a.market === 'IDX' && isReady(a)).slice(0, 12), ...ASSETS.filter((a) => a.market !== 'IDX' && isReady(a))];
   $('#cmp-chips').innerHTML = topAssets.map((a) => `<button class="chip ${ids.includes(a.id) ? 'on' : ''}" data-act="cmpa" data-v="${a.id}">${a.id}</button>`).join('');
   if (!ids.length) { $('#cmp-ch').innerHTML = ''; $('#cmp-tb').innerHTML = '<tbody><tr><td class="sub">Pilih minimal satu aset.</td></tr></tbody>'; return; }
   const ser = ids.map((id) => { const x = dailyCloses(A[id], d + 1); return { id, x, r: x.map((v) => (v / (x[0] || 1)) * 100) }; });

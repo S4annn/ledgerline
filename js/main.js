@@ -144,9 +144,7 @@ function tick() {
     if (a.market === 'IDX') return; // Saham IDX diperbarui per interval cache server, tidak diacak
     if (NET.crypto === 'live') {
       if (a.px) a.price = a.px;
-    } else if (NET.crypto === 'sim') {
-      a.price *= Math.exp(gauss(Math.random) * a.vol * 0.18);
-    } else return;
+    } else return; // tanpa koneksi Binance harga tidak digerakkan (tidak ada harga karangan)
     a.s[a.s.length - 1] = a.price;
     a.live.push(a.price);
     if (a.live.length > 120) a.live.shift();
@@ -161,7 +159,7 @@ function tick() {
 }
 
 LL.onDataUpdate = (kind) => {
-  if ((CURV === 'laporan' || CURV === 'emiten') && kind !== 'news-start') { R[CURV].r(); return; }
+  if ((CURV === 'laporan' || CURV === 'emiten') && kind !== 'news-start') { R[CURV].r(); syncRailRegime(); return; }
   if (kind === 'idx' || kind === 'crypto' || kind === 'stock') {
     buildTape();
     LL.resetResearchBuilt();
