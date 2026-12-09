@@ -1,0 +1,423 @@
+// Data pasar & makro publik (Yahoo Finance chart v8, tanpa API key)
+// Menyediakan: ?type=macro | ?type=idx | ?type=stock&sym=BBCA
+const HDR = (sec) => ({
+  'content-type': 'application/json; charset=utf-8',
+  'cache-control': `public, max-age=${sec}, s-maxage=${sec}`,
+  'access-control-allow-origin': '*',
+});
+
+const YF_HEADERS = {
+  'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+  accept: 'application/json',
+};
+
+const MACRO_LIST = [
+  { id: 'IHSG', sym: '^JKSE', name: 'IHSG (IDX Composite)', cat: 'Lokal', unit: 'pts', dir: 1, w: 1.5 },
+  { id: 'SPX', sym: '^GSPC', name: 'S&P 500', cat: 'Global', unit: 'pts', dir: 1, w: 1.2 },
+  { id: 'VIX', sym: '^VIX', name: 'VIX (Indeks Volatilitas)', cat: 'Risiko', unit: 'idx', dir: -1, w: 1.4 },
+  { id: 'USDIDR', sym: 'IDR=X', name: 'Kurs USD / IDR', cat: 'Kurs', unit: 'Rp', dir: -1, w: 1.3 },
+  { id: 'DXY', sym: 'DX-Y.NYB', name: 'Indeks Dolar AS (DXY)', cat: 'Kurs', unit: 'idx', dir: -1, w: 1.0 },
+  { id: 'US10Y', sym: '^TNX', name: 'Imbal Hasil US 10Y', cat: 'Obligasi', unit: '%', dir: -1, w: 0.9 },
+  { id: 'OIL', sym: 'CL=F', name: 'Minyak Mentah WTI', cat: 'Komoditas', unit: '$', dir: 0.2, w: 0.5 },
+  { id: 'GOLD', sym: 'GC=F', name: 'Emas Spot Global', cat: 'Komoditas', unit: '$', dir: 0.1, w: 0.4 },
+  { id: 'IXIC', sym: '^IXIC', name: 'Nasdaq Composite', cat: 'Global', unit: 'pts', dir: 1, w: 1.0 },
+  { id: 'BTC', sym: 'BTC-USD', name: 'Bitcoin (Selera Risiko)', cat: 'Kripto', unit: '$', dir: 0.8, w: 0.8 },
+];
+
+const IDX_LIST = [
+  { id: 'BBCA', name: 'Bank Central Asia', sector: 'Perbankan', capT: 980 },
+  { id: 'BBRI', name: 'Bank Rakyat Indonesia', sector: 'Perbankan', capT: 640 },
+  { id: 'BMRI', name: 'Bank Mandiri', sector: 'Perbankan', capT: 560 },
+  { id: 'BBNI', name: 'Bank Negara Indonesia', sector: 'Perbankan', capT: 190 },
+  { id: 'BRIS', name: 'Bank Syariah Indonesia', sector: 'Perbankan', capT: 130 },
+  { id: 'TLKM', name: 'Telkom Indonesia', sector: 'Telekomunikasi', capT: 280 },
+  { id: 'ISAT', name: 'Indosat Ooredoo', sector: 'Telekomunikasi', capT: 82 },
+  { id: 'EXCL', name: 'XL Axiata', sector: 'Telekomunikasi', capT: 30 },
+  { id: 'ASII', name: 'Astra International', sector: 'Otomotif & Industri', capT: 205 },
+  { id: 'UNTR', name: 'United Tractors', sector: 'Alat Berat & Energi', capT: 98 },
+  { id: 'ADRO', name: 'Alamtri Resources', sector: 'Energi', capT: 78 },
+  { id: 'PTBA', name: 'Bukit Asam', sector: 'Energi', capT: 32 },
+  { id: 'ITMG', name: 'Indo Tambangraya', sector: 'Energi', capT: 29 },
+  { id: 'PGAS', name: 'Perusahaan Gas Negara', sector: 'Energi', capT: 39 },
+  { id: 'MEDC', name: 'Medco Energi', sector: 'Energi', capT: 33 },
+  { id: 'ANTM', name: 'Aneka Tambang', sector: 'Logam & Mineral', capT: 38 },
+  { id: 'INCO', name: 'Vale Indonesia', sector: 'Logam & Mineral', capT: 40 },
+  { id: 'MDKA', name: 'Merdeka Copper Gold', sector: 'Logam & Mineral', capT: 52 },
+  { id: 'AMMN', name: 'Amman Mineral', sector: 'Logam & Mineral', capT: 590 },
+  { id: 'BREN', name: 'Barito Renewables', sector: 'Energi Terbarukan', capT: 880 },
+  { id: 'TPIA', name: 'Chandra Asri Pacific', sector: 'Petrokimia', capT: 640 },
+  { id: 'ICBP', name: 'Indofood CBP', sector: 'Konsumer', capT: 132 },
+  { id: 'INDF', name: 'Indofood Sukses Makmur', sector: 'Konsumer', capT: 64 },
+  { id: 'UNVR', name: 'Unilever Indonesia', sector: 'Konsumer', capT: 72 },
+  { id: 'KLBF', name: 'Kalbe Farma', sector: 'Kesehatan', capT: 74 },
+  { id: 'CPIN', name: 'Charoen Pokphand', sector: 'Konsumer', capT: 81 },
+  { id: 'GOTO', name: 'GoTo Gojek Tokopedia', sector: 'Teknologi', capT: 78 },
+  { id: 'PGEO', name: 'Pertamina Geothermal', sector: 'Energi Terbarukan', capT: 46 },
+  { id: 'SMGR', name: 'Semen Indonesia', sector: 'Bahan Bangunan', capT: 26 },
+  { id: 'BSDE', name: 'Bumi Serpong Damai', sector: 'Properti', capT: 24 },
+];
+
+async function yfChart(symbol, range = '3mo', interval = '1d') {
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 7500);
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}`;
+    const r = await fetch(url, { signal: ctl.signal, headers: YF_HEADERS });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    const res = j.chart && j.chart.result && j.chart.result[0];
+    if (!res || !res.timestamp || !res.indicators || !res.indicators.quote) throw new Error('Data kosong');
+    const q = res.indicators.quote[0];
+    const bars = [];
+    for (let i = 0; i < res.timestamp.length; i++) {
+      const c = q.close[i];
+      if (c == null || isNaN(c) || c <= 0) continue;
+      const o = q.open[i] != null && q.open[i] > 0 ? q.open[i] : c;
+      const h = q.high[i] != null && q.high[i] > 0 ? Math.max(q.high[i], o, c) : Math.max(o, c);
+      const l = q.low[i] != null && q.low[i] > 0 ? Math.min(q.low[i], o, c) : Math.min(o, c);
+      const v = q.volume[i] != null && q.volume[i] >= 0 ? q.volume[i] : 0;
+      bars.push({ ts: res.timestamp[i] * 1000, o, h, l, c, v });
+    }
+    if (bars.length < 5) throw new Error('Riwayat terlalu pendek');
+    return { meta: res.meta || {}, bars };
+  } finally {
+    clearTimeout(to);
+  }
+}
+
+async function runPool(items, concurrency, fn) {
+  const out = new Array(items.length);
+  let idx = 0;
+  async function worker() {
+    while (idx < items.length) {
+      const i = idx++;
+      try {
+        out[i] = { ok: true, value: await fn(items[i], i) };
+      } catch (e) {
+        out[i] = { ok: false, error: e.message };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  return out;
+}
+
+const pctChg = (cur, prev) => (prev && prev > 0 ? (cur - prev) / prev : 0);
+const avgArr = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+function calcRSI(closes, p = 14) {
+  if (closes.length <= p) return 50;
+  let g = 0, l = 0;
+  for (let i = 1; i <= p; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d >= 0) g += d; else l -= d;
+  }
+  g /= p; l /= p;
+  for (let i = p + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    g = (g * (p - 1) + Math.max(d, 0)) / p;
+    l = (l * (p - 1) + Math.max(-d, 0)) / p;
+  }
+  return 100 - 100 / (1 + (l === 0 ? 1e9 : g / l));
+}
+
+function detectCandles(bars) {
+  const signals = [];
+  const n = bars.length;
+  if (n < 2) return signals;
+  const b = bars[n - 1];
+  const prev = bars[n - 2];
+  const range = Math.max(b.h - b.l, b.c * 0.0001);
+  const body = Math.abs(b.c - b.o);
+  const bodyRatio = body / range;
+  const upperWick = b.h - Math.max(b.o, b.c);
+  const lowerWick = Math.min(b.o, b.c) - b.l;
+  const bull = b.c > b.o;
+  const bear = b.c < b.o;
+
+  if (bodyRatio <= 0.12) signals.push({ name: 'Doji', bias: 'neutral' });
+  if (lowerWick >= body * 2 && upperWick <= body * 0.5 && bodyRatio > 0.08) signals.push({ name: 'Hammer', bias: 'bull' });
+  if (upperWick >= body * 2 && lowerWick <= body * 0.5 && bodyRatio > 0.08) signals.push({ name: 'Shooting Star', bias: 'bear' });
+  if (bodyRatio >= 0.82 && bull) signals.push({ name: 'Marubozu Bullish', bias: 'bull' });
+  if (bodyRatio >= 0.82 && bear) signals.push({ name: 'Marubozu Bearish', bias: 'bear' });
+
+  const prevBull = prev.c > prev.o;
+  const prevBear = prev.c < prev.o;
+  if (bull && prevBear && b.c >= prev.o && b.o <= prev.c && body > Math.abs(prev.c - prev.o)) {
+    signals.push({ name: 'Bullish Engulfing', bias: 'bull' });
+  }
+  if (bear && prevBull && b.o >= prev.c && b.c <= prev.o && body > Math.abs(prev.c - prev.o)) {
+    signals.push({ name: 'Bearish Engulfing', bias: 'bear' });
+  }
+  if (b.h <= prev.h && b.l >= prev.l) {
+    signals.push({ name: 'Inside Bar', bias: 'neutral' });
+  }
+  return signals.slice(0, 3);
+}
+
+function analyzeStock(info, chart) {
+  const bars = chart.bars;
+  const n = bars.length;
+  const last = bars[n - 1];
+  const prev = bars[Math.max(0, n - 2)];
+  const closes = bars.map((b) => b.c);
+
+  const atBack = (k) => bars[Math.max(0, n - 1 - k)].c;
+  const c1d = pctChg(last.c, prev.c);
+  const c7d = pctChg(last.c, atBack(5));
+  const c30d = pctChg(last.c, atBack(21));
+  const c90d = pctChg(last.c, bars[0].c);
+
+  // Swing High / Low from last 45 trading days (excluding very last bar for Breakout/Breakdown detection)
+  const look = bars.slice(Math.max(0, n - 46), Math.max(1, n - 1));
+  let swingHi = -Infinity, swingLo = Infinity, hiIdx = 0, loIdx = 0;
+  look.forEach((b, i) => {
+    if (b.h > swingHi) { swingHi = b.h; hiIdx = i; }
+    if (b.l < swingLo) { swingLo = b.l; loIdx = i; }
+  });
+  if (!(swingHi > swingLo)) { swingHi = last.h; swingLo = last.l; }
+  const span = Math.max(swingHi - swingLo, last.c * 0.01);
+  // Retracement depth from swingHi (0% = at swingHi, 100% = at swingLo)
+  const ret = (swingHi - last.c) / span;
+  const fiboPos = 1 - ret; // 1 = high, 0 = low
+
+  let fiboZone = 'Equilibrium';
+  if (ret < 0) fiboZone = 'Breakout';
+  else if (ret <= 0.236) fiboZone = 'Pullback Dangkal';
+  else if (ret <= 0.382) fiboZone = 'Koreksi Sehat';
+  else if (ret <= 0.50) fiboZone = 'Equilibrium';
+  else if (ret <= 0.618) fiboZone = 'Golden Pocket';
+  else if (ret <= 0.786) fiboZone = 'Diskon Dalam';
+  else if (ret <= 1.0) fiboZone = 'Zona Bottom';
+  else fiboZone = 'Breakdown';
+
+  const fiboLevels = {
+    '0%': +swingHi.toFixed(2),
+    '23.6%': +(swingHi - span * 0.236).toFixed(2),
+    '38.2%': +(swingHi - span * 0.382).toFixed(2),
+    '50%': +(swingHi - span * 0.5).toFixed(2),
+    '61.8%': +(swingHi - span * 0.618).toFixed(2),
+    '78.6%': +(swingHi - span * 0.786).toFixed(2),
+    '100%': +swingLo.toFixed(2),
+  };
+
+  const ma20 = avgArr(closes.slice(-20));
+  const ma50 = avgArr(closes.slice(-Math.min(50, closes.length)));
+  const rsi14 = calcRSI(closes, 14);
+  const candles = detectCandles(bars);
+
+  // ATR 14 %
+  const trs = [];
+  for (let i = Math.max(1, n - 14); i < n; i++) {
+    const b = bars[i], p = bars[i - 1];
+    trs.push(Math.max(b.h - b.l, Math.abs(b.h - p.c), Math.abs(b.l - p.c)));
+  }
+  const atrPct = trs.length ? avgArr(trs) / last.c : 0.02;
+
+  const avgVol20 = avgArr(bars.slice(-20).map((b) => b.v)) || 1;
+  const volRatio = last.v / avgVol20;
+  const valIdr = last.c * last.v;
+  const avgVal20 = avgArr(bars.slice(-20).map((b) => b.c * b.v));
+
+  // Setup Score /100 (rewards healthy retracement / golden pocket / breakout + bullish candle + non-overbought RSI + trend + volume)
+  let score = 50;
+  if (fiboZone === 'Golden Pocket') score += 18;
+  else if (fiboZone === 'Koreksi Sehat') score += 14;
+  else if (fiboZone === 'Breakout') score += 16;
+  else if (fiboZone === 'Equilibrium') score += 8;
+  else if (fiboZone === 'Diskon Dalam') score += 6;
+  else if (fiboZone === 'Breakdown') score -= 18;
+
+  if (last.c > ma20) score += 8; else score -= 6;
+  if (ma20 > ma50) score += 6;
+  if (rsi14 >= 32 && rsi14 <= 58) score += 8;
+  else if (rsi14 < 30) score += 5;
+  else if (rsi14 > 75) score -= 10;
+
+  if (volRatio > 1.3 && c1d > 0) score += 8;
+  if (volRatio > 1.5 && c1d < -0.02) score -= 8;
+  candles.forEach((sg) => {
+    if (sg.bias === 'bull') score += 7;
+    else if (sg.bias === 'bear') score -= 7;
+  });
+  const setupScore = Math.round(clamp(score, 12, 98));
+
+  // Frequency/Consistency stats across 7/30/60 trading days
+  const countWindow = (days) => {
+    const slice = bars.slice(-Math.min(days + 1, n));
+    let upDays = 0, bigUp = 0, activeDays = 0;
+    for (let i = 1; i < slice.length; i++) {
+      const r = pctChg(slice[i].c, slice[i - 1].c);
+      if (r > 0) upDays++;
+      if (r >= 0.02) bigUp++;
+      if (slice[i].v >= avgVol20 * 1.15) activeDays++;
+    }
+    const len = Math.max(1, slice.length - 1);
+    return {
+      upDays,
+      bigUp,
+      activeDays,
+      ret: pctChg(slice[slice.length - 1].c, slice[0].c),
+      winRate: +(upDays / len).toFixed(2),
+    };
+  };
+
+  return {
+    id: info.id,
+    sym: info.id + '.JK',
+    name: info.name || (chart.meta.shortName || chart.meta.longName || info.id),
+    sector: info.sector || 'IDX',
+    market: 'IDX',
+    capT: info.capT || 0,
+    price: last.c,
+    prev: prev.c,
+    o: last.o,
+    h: last.h,
+    l: last.l,
+    vol: last.v,
+    valIdr,
+    avgVal20,
+    volRatio: +volRatio.toFixed(2),
+    c1d,
+    c7d,
+    c30d,
+    c90d,
+    ma20: +ma20.toFixed(2),
+    ma50: +ma50.toFixed(2),
+    rsi14: +rsi14.toFixed(1),
+    atrPct: +(atrPct * 100).toFixed(2),
+    swingHi: +swingHi.toFixed(2),
+    swingLo: +swingLo.toFixed(2),
+    latestPivot: hiIdx > loIdx ? 'Swing High' : 'Swing Low',
+    fiboPos: +fiboPos.toFixed(3),
+    fiboZone,
+    fiboLevels,
+    candles,
+    setupScore,
+    rank: {
+      d7: countWindow(5),
+      d30: countWindow(21),
+      d90: countWindow(60),
+    },
+    bars: bars.slice(-65).map((b) => [b.ts, +b.o.toFixed(2), +b.h.toFixed(2), +b.l.toFixed(2), +b.c.toFixed(2), b.v]),
+  };
+}
+
+function scoreRegime(items, field) {
+  let weighted = 0, totalW = 0;
+  items.forEach((it) => {
+    const chg = it[field] || 0;
+    const norm = clamp(chg * 18, -1, 1); // ~5.5% move saturates
+    let contrib = norm * it.dir;
+    // Extra stress penalty when VIX is high or IHSG below MA20
+    if (it.id === 'VIX' && it.price > 25) contrib -= 0.45;
+    else if (it.id === 'VIX' && it.price > 20) contrib -= 0.2;
+    if (it.id === 'IHSG') contrib += it.aboveMa20 ? 0.25 : -0.35;
+    weighted += contrib * it.w;
+    totalW += it.w;
+  });
+  const score = Math.round(clamp(50 + (weighted / (totalW || 1)) * 48, 5, 95));
+  const regime = score >= 62 ? 'Bull' : score >= 38 ? 'Transisi' : 'Bear';
+  const riskLevel = score >= 68 ? 'Rendah' : score >= 48 ? 'Moderat' : score >= 28 ? 'Tinggi' : 'Ekstrem';
+  const exposure = score >= 75 ? 80 : score >= 62 ? 65 : score >= 48 ? 45 : score >= 32 ? 25 : score >= 20 ? 15 : 5;
+  return { score, regime, riskLevel, exposure };
+}
+
+function buildMacroNarrative(items, reg) {
+  const byId = Object.fromEntries(items.map((x) => [x.id, x]));
+  const ihsg = byId.IHSG, vix = byId.VIX, idr = byId.USDIDR, spx = byId.SPX, dxy = byId.DXY;
+  const parts = [];
+  if (ihsg) {
+    parts.push(`IHSG berada di ${ihsg.price.toLocaleString('id-ID', { maximumFractionDigits: 1 })} (${ihsg.c1d >= 0 ? '+' : ''}${(ihsg.c1d * 100).toFixed(2)}% harian, ${ihsg.aboveMa20 ? 'di atas' : 'di bawah'} MA20).`);
+  }
+  if (vix) {
+    const vSt = vix.price >= 25 ? 'tinggi (tekanan volatilitas)' : vix.price >= 18 ? 'waspada' : 'tenang';
+    parts.push(`VIX di ${vix.price.toFixed(2)} menunjukkan volatilitas global ${vSt}.`);
+  }
+  if (idr && dxy) {
+    parts.push(`USD/IDR di Rp${Math.round(idr.price).toLocaleString('id-ID')} dengan DXY di ${dxy.price.toFixed(2)}.`);
+  }
+  if (spx) {
+    parts.push(`S&P 500 bergerak ${spx.c5d >= 0 ? '+' : ''}${(spx.c5d * 100).toFixed(2)}% dalam sepekan.`);
+  }
+  const stance =
+    reg.riskLevel === 'Ekstrem' ? 'Prioritaskan perlindungan modal dan tahan kas tinggi.' :
+    reg.riskLevel === 'Tinggi' ? 'Selektif pada saham defensif/blue-chip dengan ukuran posisi kecil.' :
+    reg.riskLevel === 'Moderat' ? 'Masuk bertahap (scaling) pada setup dengan risk:reward ketat.' :
+    'Kondisi kondusif untuk mengikuti tren pada aset berkinerja kuat.';
+  parts.push(stance);
+  return parts.join(' ');
+}
+
+exports.handler = async (event) => {
+  const q = event.queryStringParameters || {};
+  const type = q.type || 'idx';
+
+  try {
+    if (type === 'macro') {
+      const res = await runPool(MACRO_LIST, 6, async (m) => {
+        const ch = await yfChart(m.sym, '3mo', '1d');
+        const bars = ch.bars;
+        const n = bars.length;
+        const last = bars[n - 1];
+        const closes = bars.map((b) => b.c);
+        const ma20 = avgArr(closes.slice(-20));
+        const at = (k) => bars[Math.max(0, n - 1 - k)].c;
+        return {
+          id: m.id,
+          sym: m.sym,
+          name: m.name,
+          cat: m.cat,
+          unit: m.unit,
+          dir: m.dir,
+          w: m.w,
+          price: +last.c.toFixed(m.unit === 'Rp' ? 0 : 2),
+          c1d: pctChg(last.c, at(1)),
+          c5d: pctChg(last.c, at(5)),
+          c21d: pctChg(last.c, at(21)),
+          ma20: +ma20.toFixed(2),
+          aboveMa20: last.c >= ma20,
+          spark: closes.slice(-30).map((v) => +v.toFixed(2)),
+        };
+      });
+      const items = res.filter((r) => r.ok).map((r) => r.value);
+      if (!items.length) throw new Error('Data makro gagal diambil');
+      const daily = scoreRegime(items, 'c1d');
+      const weekly = scoreRegime(items, 'c5d');
+      const monthly = scoreRegime(items, 'c21d');
+      const narrative = buildMacroNarrative(items, weekly);
+      return {
+        statusCode: 200,
+        headers: HDR(300),
+        body: JSON.stringify({ items, regimes: { daily, weekly, monthly }, narrative, at: Date.now() }),
+      };
+    }
+
+    if (type === 'stock') {
+      const raw = String(q.sym || '').toUpperCase().replace(/[^A-Z0-9.-]/g, '');
+      if (!raw) return { statusCode: 400, headers: HDR(30), body: JSON.stringify({ error: 'Parameter sym wajib diisi' }) };
+      const id = raw.replace(/\.JK$/i, '');
+      const sym = raw.includes('.') || raw.includes('-') || raw.startsWith('^') ? raw : `${id}.JK`;
+      const known = IDX_LIST.find((x) => x.id === id) || { id, name: id, sector: 'IDX', capT: 0 };
+      const ch = await yfChart(sym, '3mo', '1d');
+      const data = analyzeStock(known, ch);
+      return { statusCode: 200, headers: HDR(300), body: JSON.stringify({ item: data, at: Date.now() }) };
+    }
+
+    // Default: type === 'idx'
+    const res = await runPool(IDX_LIST, 8, async (info) => {
+      const ch = await yfChart(info.id + '.JK', '3mo', '1d');
+      return analyzeStock(info, ch);
+    });
+    const items = res.filter((r) => r.ok).map((r) => r.value);
+    if (!items.length) throw new Error('Data saham IDX gagal diambil');
+    return {
+      statusCode: 200,
+      headers: HDR(300),
+      body: JSON.stringify({ items, count: items.length, at: Date.now() }),
+    };
+  } catch (e) {
+    return { statusCode: 502, headers: HDR(30), body: JSON.stringify({ error: String((e && e.message) || e) }) };
+  }
+};

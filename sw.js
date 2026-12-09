@@ -1,7 +1,6 @@
-// Service worker sederhana: cangkang aplikasi tersedia offline.
-// Data harga dan berita tidak di-cache (selalu langsung dari jaringan).
-const V = 'll-v1';
-const SHELL = ['./', 'icon.svg', 'manifest.webmanifest'];
+// Service worker: cangkang aplikasi tersedia offline; data pasar/berita selalu langsung dari jaringan.
+const V = 'll-v2';
+const SHELL = ['./', 'index.html', 'styles.css', 'js/core.js', 'js/views-research.js', 'js/views-tools.js', 'js/main.js', 'icon.svg', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
