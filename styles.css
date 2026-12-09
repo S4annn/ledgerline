@@ -357,3 +357,5 @@ tr.sel td{background:color-mix(in srgb,var(--amber) 22%,transparent)}
 @media (max-width:900px){.em-top{grid-template-columns:minmax(0,1fr)}.lp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.rail,.tape,.no-print,footer,#toast{display:none!important}.shell{display:block}.stage{margin:0}body{background:#fff;color:#000}a{color:#000;text-decoration:none}.sec{break-inside:avoid}}
 .anews li a .sub{display:block;margin-top:2px}
+
+#nav a.nav-ext{color:var(--muted);font-size:.82em}

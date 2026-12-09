@@ -179,6 +179,7 @@ function fillEmiten() {
       <button class="btn sm ghost" data-cx="em-link">Salin tautan</button>
       <button class="btn sm ghost" data-cx="em-text">Salin ringkasan</button>
       <a class="btn sm ghost" href="#pasar?id=${a.id}">Grafik interaktif</a>
+      ${a.market === 'IDX' ? `<a class="btn sm ghost" href="/analisis/${a.id.toLowerCase()}">Arsip artikel ${a.id}</a>` : ''}
     </div>`;
   if (!isReady(a) || !a.s || a.s.length < 10) { el.innerHTML = head + '<p class="sub sec">Data harga belum siap. Coba sebentar lagi.</p>'; return; }
 
@@ -320,6 +321,7 @@ function fillLaporan() {
   <div class="row no-print" style="gap:6px;flex-wrap:wrap;margin-top:14px">
     <button class="btn sm" data-cx="lp-copy">Salin untuk WhatsApp / Telegram</button>
     <button class="btn sm ghost" data-cx="lp-print">Cetak / simpan PDF</button>
+    <a class="btn sm ghost" href="/catatan">Arsip catatan harian</a>
     <span class="sub" style="align-self:center">Data: ${NET.idx === 'live' ? 'IDX langsung' : NET.idx === 'err' ? 'IDX gagal dimuat' : 'IDX memuat…'} · ${NET.crypto === 'live' ? 'kripto langsung' : NET.crypto === 'err' ? 'kripto gagal dimuat' : 'kripto memuat…'} · ${MACRO.ok ? 'makro langsung' : NET.macro === 'err' ? 'makro gagal dimuat' : 'makro memuat…'}</span>
   </div>
   <div class="lp-lead sec"><p>${esc(leadText(D))}</p></div>
