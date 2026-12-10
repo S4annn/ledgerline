@@ -85,6 +85,83 @@ async function yfChart(symbol, range = '3mo', interval = '1d') {
   }
 }
 
+
+// ---------- Pasar global (Yahoo Finance) ----------
+// Saham AS & ETF diperdagangkan dalam USD; indeks/valas/komoditas hanya untuk dipantau.
+const US_LIST = [
+  ['AAPL', 'Apple', 'Teknologi'], ['MSFT', 'Microsoft', 'Teknologi'], ['NVDA', 'NVIDIA', 'Semikonduktor'], ['GOOGL', 'Alphabet', 'Teknologi'],
+  ['AMZN', 'Amazon', 'Konsumer'], ['META', 'Meta Platforms', 'Teknologi'], ['TSLA', 'Tesla', 'Otomotif'], ['BRK-B', 'Berkshire Hathaway', 'Keuangan'],
+  ['AVGO', 'Broadcom', 'Semikonduktor'], ['AMD', 'AMD', 'Semikonduktor'], ['TSM', 'TSMC (ADR)', 'Semikonduktor'], ['INTC', 'Intel', 'Semikonduktor'],
+  ['JPM', 'JPMorgan Chase', 'Keuangan'], ['V', 'Visa', 'Keuangan'], ['MA', 'Mastercard', 'Keuangan'], ['BAC', 'Bank of America', 'Keuangan'],
+  ['LLY', 'Eli Lilly', 'Kesehatan'], ['UNH', 'UnitedHealth', 'Kesehatan'], ['JNJ', 'Johnson & Johnson', 'Kesehatan'], ['NVO', 'Novo Nordisk (ADR)', 'Kesehatan'],
+  ['XOM', 'Exxon Mobil', 'Energi'], ['CVX', 'Chevron', 'Energi'], ['WMT', 'Walmart', 'Konsumer'], ['COST', 'Costco', 'Konsumer'],
+  ['PG', 'Procter & Gamble', 'Konsumer'], ['KO', 'Coca-Cola', 'Konsumer'], ['PEP', 'PepsiCo', 'Konsumer'], ['MCD', "McDonald's", 'Konsumer'],
+  ['NKE', 'Nike', 'Konsumer'], ['DIS', 'Disney', 'Media'], ['NFLX', 'Netflix', 'Media'], ['ORCL', 'Oracle', 'Teknologi'],
+  ['CRM', 'Salesforce', 'Teknologi'], ['ADBE', 'Adobe', 'Teknologi'], ['PLTR', 'Palantir', 'Teknologi'], ['UBER', 'Uber', 'Teknologi'],
+  ['BA', 'Boeing', 'Industri'], ['CAT', 'Caterpillar', 'Industri'], ['BABA', 'Alibaba (ADR)', 'Konsumer'], ['COIN', 'Coinbase', 'Keuangan'],
+  ['MSTR', 'Strategy (MicroStrategy)', 'Teknologi'],
+].map(([id, name, sector]) => ({ id, sym: id, name, sector, market: 'US', unit: 'USD' }));
+const ETF_LIST = [
+  ['SPY', 'SPDR S&P 500 ETF'], ['VOO', 'Vanguard S&P 500 ETF'], ['QQQ', 'Invesco QQQ (Nasdaq-100)'], ['VTI', 'Vanguard Total Stock Market'],
+  ['DIA', 'SPDR Dow Jones ETF'], ['IWM', 'iShares Russell 2000'], ['EIDO', 'iShares MSCI Indonesia'], ['EEM', 'iShares MSCI Emerging Markets'],
+  ['VEA', 'Vanguard Developed Markets'], ['GLD', 'SPDR Gold Shares'], ['SLV', 'iShares Silver Trust'], ['TLT', 'iShares 20+ Year Treasury'],
+  ['BND', 'Vanguard Total Bond Market'], ['XLE', 'Energy Select Sector'], ['XLF', 'Financial Select Sector'], ['XLK', 'Technology Select Sector'],
+  ['SMH', 'VanEck Semiconductor'], ['ARKK', 'ARK Innovation'], ['IBIT', 'iShares Bitcoin Trust'], ['SCHD', 'Schwab US Dividend Equity'],
+].map(([id, name]) => ({ id, sym: id, name, sector: 'ETF', market: 'US', unit: 'USD' }));
+const GLOBAL_LIST = [
+  ['SPX500', '^GSPC', 'S&P 500', 'Indeks'], ['DJI', '^DJI', 'Dow Jones', 'Indeks'], ['NASDAQ', '^IXIC', 'Nasdaq Composite', 'Indeks'],
+  ['NIKKEI', '^N225', 'Nikkei 225 (Jepang)', 'Indeks'], ['HSI', '^HSI', 'Hang Seng (Hong Kong)', 'Indeks'], ['SSE', '000001.SS', 'Shanghai Composite', 'Indeks'],
+  ['KOSPI', '^KS11', 'KOSPI (Korea)', 'Indeks'], ['STI', '^STI', 'Straits Times (Singapura)', 'Indeks'], ['KLCI', '^KLSE', 'FTSE Bursa Malaysia KLCI', 'Indeks'],
+  ['SENSEX', '^BSESN', 'BSE Sensex (India)', 'Indeks'], ['FTSE', '^FTSE', 'FTSE 100 (Inggris)', 'Indeks'], ['DAX', '^GDAXI', 'DAX (Jerman)', 'Indeks'],
+  ['LQ45', '^JKLQ45', 'IDX LQ45', 'Indeks'], ['JCI', '^JKSE', 'IHSG (IDX Composite)', 'Indeks'],
+  ['EURUSD', 'EURUSD=X', 'Euro / Dolar AS', 'Valas'], ['GBPUSD', 'GBPUSD=X', 'Poundsterling / Dolar AS', 'Valas'], ['USDJPY', 'JPY=X', 'Dolar AS / Yen', 'Valas'],
+  ['USDSGD', 'SGD=X', 'Dolar AS / Dolar Singapura', 'Valas'], ['USDCNY', 'CNY=X', 'Dolar AS / Yuan', 'Valas'], ['USDMYR', 'MYR=X', 'Dolar AS / Ringgit', 'Valas'],
+  ['AUDUSD', 'AUDUSD=X', 'Dolar Australia / Dolar AS', 'Valas'], ['USDIDR', 'IDR=X', 'Dolar AS / Rupiah', 'Valas'], ['SGDIDR', 'SGDIDR=X', 'Dolar Singapura / Rupiah', 'Valas'],
+  ['EURIDR', 'EURIDR=X', 'Euro / Rupiah', 'Valas'], ['JPYIDR', 'JPYIDR=X', 'Yen / Rupiah', 'Valas'], ['DXY', 'DX-Y.NYB', 'Indeks Dolar AS', 'Valas'],
+  ['GOLDF', 'GC=F', 'Emas (futures, US$/oz)', 'Komoditas'], ['SILVER', 'SI=F', 'Perak (US$/oz)', 'Komoditas'], ['PLATINUM', 'PL=F', 'Platinum (US$/oz)', 'Komoditas'],
+  ['COPPER', 'HG=F', 'Tembaga (US$/lb)', 'Komoditas'], ['WTI', 'CL=F', 'Minyak WTI (US$/barel)', 'Komoditas'], ['BRENT', 'BZ=F', 'Minyak Brent (US$/barel)', 'Komoditas'],
+  ['NATGAS', 'NG=F', 'Gas alam (US$/MMBtu)', 'Komoditas'], ['COAL', 'MTF=F', 'Batu bara Newcastle (US$/ton)', 'Komoditas'], ['NICKEL', 'NICKEL=F', 'Nikel (LME)', 'Komoditas'],
+  ['WHEAT', 'ZW=F', 'Gandum (sen/bushel)', 'Komoditas'], ['CORN', 'ZC=F', 'Jagung (sen/bushel)', 'Komoditas'], ['SOY', 'ZS=F', 'Kedelai (sen/bushel)', 'Komoditas'],
+  ['COFFEE', 'KC=F', 'Kopi arabika (sen/lb)', 'Komoditas'], ['COCOA', 'CC=F', 'Kakao (US$/ton)', 'Komoditas'], ['SUGAR', 'SB=F', 'Gula (sen/lb)', 'Komoditas'],
+  ['US10Y', '^TNX', 'Imbal hasil obligasi AS 10 tahun (%)', 'Obligasi'], ['US2Y', '^IRX', 'Imbal hasil T-bill AS 13 minggu (%)', 'Obligasi'], ['VIX', '^VIX', 'Indeks volatilitas VIX', 'Indeks'],
+].map(([id, sym, name, sector]) => ({ id, sym, name, sector, market: 'GLOBAL', unit: 'pt' }));
+const GLOBAL_ALL = [...US_LIST, ...ETF_LIST, ...GLOBAL_LIST];
+
+let IDXLIST_CACHE = null;
+async function idxListing() {
+  if (IDXLIST_CACHE && Date.now() - IDXLIST_CACHE.at < 12 * 3600e3) return IDXLIST_CACHE;
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch('https://www.idx.co.id/primary/StockData/GetSecuritiesStock?start=0&length=9999&code=&sector=&board=&language=id-id', {
+      signal: ctl.signal,
+      headers: { ...YF_HEADERS, accept: 'application/json, text/plain, */*', referer: 'https://www.idx.co.id/id/data-pasar/data-saham/daftar-saham/' },
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const rows = (j.data || []).map((x) => ({ id: String(x.Code || '').trim(), name: String(x.Name || '').trim(), board: x.ListingBoard || '', listed: x.ListingDate || '', shares: +x.Shares || 0 }))
+      .filter((x) => /^[A-Z]{4}$/.test(x.id));
+    if (rows.length < 300) throw new Error('daftar tidak lengkap');
+    IDXLIST_CACHE = { at: Date.now(), items: rows, source: 'idx.co.id' };
+    return IDXLIST_CACHE;
+  } finally { clearTimeout(to); }
+}
+
+async function yfSearch(q) {
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const url = `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=20&newsCount=0&listsCount=0&enableFuzzyQuery=true`;
+    const r = await fetch(url, { signal: ctl.signal, headers: YF_HEADERS });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    return (j.quotes || []).filter((x) => x.symbol && ['EQUITY', 'ETF', 'INDEX', 'CURRENCY', 'FUTURE', 'MUTUALFUND'].includes(x.quoteType)).map((x) => ({
+      sym: x.symbol, name: x.shortname || x.longname || x.symbol, type: x.quoteType, exch: x.exchDisp || x.exchange || '',
+      market: /\.JK$/.test(x.symbol) ? 'IDX' : (x.quoteType === 'EQUITY' || x.quoteType === 'ETF') && !/\./.test(x.symbol) ? 'US' : 'GLOBAL',
+    }));
+  } finally { clearTimeout(to); }
+}
+
 async function runPool(items, concurrency, fn) {
   const out = new Array(items.length);
   let idx = 0;
@@ -264,7 +341,7 @@ function analyzeStock(info, chart) {
   return {
     id: info.id,
     sym: info.id + '.JK',
-    name: info.name || (chart.meta.shortName || chart.meta.longName || info.id),
+    name: info.name || chart.meta.longName || chart.meta.shortName || info.id,
     sector: info.sector || 'IDX',
     market: 'IDX',
     capT: info.capT || 0,
@@ -396,14 +473,43 @@ exports.handler = async (event) => {
       };
     }
 
+    if (type === 'global') {
+      const set = String(q.set || 'all');
+      const list = set === 'us' ? [...US_LIST, ...ETF_LIST] : set === 'world' ? GLOBAL_LIST : GLOBAL_ALL;
+      const res = await runPool(list, 8, async (info) => {
+        const ch = await yfChart(info.sym, '3mo', '1d');
+        return { ...analyzeStock(info, ch), market: info.market, unit: info.unit, sym: info.sym, ccy: ch.meta.currency || '' };
+      });
+      const items = res.filter((r) => r.ok).map((r) => r.value);
+      if (!items.length) throw new Error('Data pasar global gagal diambil');
+      return { statusCode: 200, headers: HDR(300), body: JSON.stringify({ items, count: items.length, of: list.length, at: Date.now() }) };
+    }
+
+    if (type === 'search') {
+      const term = String(q.q || '').trim().slice(0, 40);
+      if (term.length < 1) return { statusCode: 400, headers: HDR(30), body: JSON.stringify({ error: 'Parameter q wajib diisi' }) };
+      const items = await yfSearch(term);
+      return { statusCode: 200, headers: HDR(3600), body: JSON.stringify({ items, at: Date.now() }) };
+    }
+
+    if (type === 'idxlist') {
+      const L = await idxListing();
+      return { statusCode: 200, headers: HDR(21600), body: JSON.stringify({ items: L.items, count: L.items.length, source: L.source, at: L.at }) };
+    }
+
     if (type === 'stock') {
-      const raw = String(q.sym || '').toUpperCase().replace(/[^A-Z0-9.-]/g, '');
+      const raw = String(q.sym || '').toUpperCase().replace(/[^A-Z0-9.^=-]/g, '').slice(0, 20);
+      const hint = String(q.mkt || '').toUpperCase();
       if (!raw) return { statusCode: 400, headers: HDR(30), body: JSON.stringify({ error: 'Parameter sym wajib diisi' }) };
       const id = raw.replace(/\.JK$/i, '');
-      const sym = raw.includes('.') || raw.includes('-') || raw.startsWith('^') ? raw : `${id}.JK`;
-      const known = IDX_LIST.find((x) => x.id === id) || { id, name: id, sector: 'IDX', capT: 0 };
-      const ch = await yfChart(sym, '3mo', '1d');
-      const data = analyzeStock(known, ch);
+      const sym = hint === 'US' || hint === 'GLOBAL' || raw.includes('.') || raw.includes('-') || raw.includes('=') || raw.startsWith('^') ? raw : `${id}.JK`;
+      const preset = GLOBAL_ALL.find((x) => x.sym === raw || x.id === raw);
+      const isIdx = /\.JK$/.test(sym);
+      const market = preset ? preset.market : isIdx ? 'IDX' : hint === 'US' || (hint !== 'GLOBAL' && /^[A-Z]{1,5}(-[A-Z])?$/.test(raw)) ? 'US' : 'GLOBAL';
+      const known = preset || IDX_LIST.find((x) => x.id === id) || { id: isIdx ? id : raw.replace(/[^A-Z0-9]/g, ''), name: '', sector: isIdx ? 'IDX' : market === 'US' ? 'Saham AS' : 'Global', capT: 0 };
+      const ch = await yfChart(preset ? preset.sym : sym, '3mo', '1d');
+      const data = { ...analyzeStock(known, ch), market, unit: market === 'IDX' ? 'IDR' : market === 'US' ? 'USD' : 'pt', sym: preset ? preset.sym : sym, ccy: ch.meta.currency || '' };
+      if (market !== 'IDX' && data.ccy && data.ccy !== 'USD') data.unit = 'pt';
       return { statusCode: 200, headers: HDR(300), body: JSON.stringify({ item: data, at: Date.now() }) };
     }
 

@@ -166,11 +166,11 @@ async function renderEmiten() {
 function fillEmiten() {
   const el = $('#v-emiten'); if (!el) return;
   const a = A[EM.id];
-  const opts = ['IDX', 'CRYPTO', 'GOLD'].map((m) => {
-    const l = ASSETS.filter((x) => (isReady(x) || x.id === a.id) && (m === 'GOLD' ? x.market !== 'IDX' && x.market !== 'CRYPTO' : x.market === m));
-    return l.length ? `<optgroup label="${m === 'IDX' ? 'Saham IDX' : m === 'CRYPTO' ? 'Kripto' : 'Lainnya'}">${l.map((x) => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${x.id} · ${esc(x.name)}</option>`).join('')}</optgroup>` : '';
+  const opts = ['IDX', 'US', 'CRYPTO', 'GLOBAL', 'KOMODITAS'].map((m) => {
+    const l = ASSETS.filter((x) => (isReady(x) || x.id === a.id) && x.market === m);
+    return l.length ? `<optgroup label="${{ IDX: 'Saham IDX', US: 'Saham AS & ETF', CRYPTO: 'Kripto', GLOBAL: 'Indeks, valas & komoditas', KOMODITAS: 'Emas' }[m]}">${l.map((x) => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${x.id} · ${esc(x.name)}</option>`).join('')}</optgroup>` : '';
   }).join('');
-  const head = `${vh('Analisis', esc(a.id), '', `${esc(a.name)} · ${a.market === 'IDX' ? 'Bursa Efek Indonesia' : a.market} · ${esc(a.cat || '')}. Ringkasan yang disusun otomatis dari harga, teknikal, berita, dan kondisi makro terbaru.`)}
+  const head = `${vh('Analisis', esc(a.id), '', `${esc(a.name)} · ${{ IDX: 'Bursa Efek Indonesia', US: 'Bursa AS', CRYPTO: 'Binance', GLOBAL: 'Pasar global', KOMODITAS: 'Emas (PAXG)' }[a.market] || a.market} · ${esc(a.cat || '')}. Ringkasan yang disusun otomatis dari harga, teknikal, berita, dan kondisi makro terbaru.`)}
     <div class="em-bar">
       <label class="f"><span class="fl">Pilih aset</span><select id="em-sel">${opts}</select></label>
       <label class="f"><span class="fl">Kode BEI lain</span><input id="em-code" maxlength="4" placeholder="mis. ADRO" autocomplete="off"></label>
@@ -261,7 +261,7 @@ function fillEmiten() {
   drawChart($('#em-ch'), [
     { data: z.dc, c: z.dc[z.dc.length - 1] >= z.dc[0] ? '--up' : '--down', name: a.id, area: true },
     { data: ma, c: '--muted', name: 'MA20', dash: true, w: 1.5, dot: false },
-  ], { h: 260, refs: lvRefs, yfmt: axisMoney, xl: (i, n, full) => (n - 1 - i === 0 ? 'hari ini' : (n - 1 - i) + ' hr lalu'), label: 'Harga harian ' + a.id });
+  ], { h: 260, refs: lvRefs, yfmt: a.unit === 'pt' ? LL.ptFmt : axisMoney, xl: (i, n, full) => (n - 1 - i === 0 ? 'hari ini' : (n - 1 - i) + ' hr lalu'), label: 'Harga harian ' + a.id });
 }
 
 /* ---------- Laporan Pasar Harian ---------- */

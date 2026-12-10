@@ -7,8 +7,7 @@ const {
   NET, MACRO, NEWS, ASSETS, A, isReady,
   sma, rsi, chg, dailyCloses, volDaily, capNow, computeTech, sentiment, sLabel,
   drawChart, drawCandles, spark, gauge, squarify, updatePrices,
-  loadStockOnDemand, loadMacro, loadNews, bget, pushNote, agoH, agoD, agoN, fngLabel,
-} = LL;
+  loadStockOnDemand, loadMacro, loadNews, bget, pushNote, agoH, agoD, agoN, fngLabel, mktTag } = LL;
 
 /* ==========================================================================
    1. PASAR MULTI-ASET (Saham IDX + Kripto + Emas)
@@ -71,7 +70,7 @@ function briefLines() {
 }
 
 function getSeriesForDetail(a) {
-  if (a.market === 'IDX') {
+  if (a.src === 'yahoo') {
     const tf = TF_IDX.find((t) => t[0] === S.tf) || TF_IDX[1];
     return a.s.slice(-tf[2]);
   }
@@ -80,7 +79,7 @@ function getSeriesForDetail(a) {
 }
 
 function makeCandlesForDetail(a) {
-  if (a.market === 'IDX') {
+  if (a.src === 'yahoo') {
     const tf = TF_IDX.find((t) => t[0] === S.tf) || TF_IDX[1];
     const n = Math.min(tf[2], a.s.length);
     const start = a.s.length - n;
@@ -112,7 +111,7 @@ function makeCandlesForDetail(a) {
 
 function xlDetail(a, i, n) {
   const k = n - 1 - i;
-  if (a.market === 'IDX') {
+  if (a.src === 'yahoo') {
     if (a.ts && a.ts.length) {
       const idx = a.ts.length - n + i;
       if (idx >= 0 && a.ts[idx]) {
@@ -131,7 +130,7 @@ function newsMarkersFor(a, nPoints) {
   const related = NEWS.items.filter((x) => x.g && x.g.includes(a.id)).slice(0, 5);
   if (!related.length) return [];
   const now = Date.now();
-  const spanMs = a.market === 'IDX'
+  const spanMs = a.src === 'yahoo'
     ? nPoints * 1.45 * 86400000
     : (S.tf === 'LIVE' ? 180000 : nPoints * 3600000);
   const out = [];
@@ -164,7 +163,7 @@ function renderPasar(force) {
       </div>
       ${boardIds.map((id) => {
         const a = A[id]; if (!a) return '';
-        return `<button class="brow" data-act="sel" data-id="${id}"><span class="bsym">${id}<small>${a.market === 'IDX' ? 'IDX' : a.market === 'KOMODITAS' ? 'EMAS' : 'KRIPTO'}</small></span><span class="bpx" data-flip="${id}"></span><span class="bch num" data-c24="${id}"></span></button>`;
+        return `<button class="brow" data-act="sel" data-id="${id}"><span class="bsym">${id}<small>${mktTag(a)[1]}</small></span><span class="bpx" data-flip="${id}"></span><span class="bch num" data-c24="${id}"></span></button>`;
       }).join('')}
     </div>
     <div>
@@ -197,7 +196,8 @@ function renderPasar(force) {
         <div class="tools">
           <input type="search" id="q" placeholder="Cari ticker / nama" aria-label="Cari aset" value="${esc(S.q)}">
           <button class="chip ${S.watch ? 'on' : ''}" data-act="watchonly">★ Pantauan</button>
-          ${['Semua', 'IDX', 'CRYPTO', 'KOMODITAS'].map((m) => `<button class="chip ${S.market === m ? 'on' : ''}" data-act="mkt" data-v="${m}">${m === 'IDX' ? 'Saham IDX' : m === 'CRYPTO' ? 'Kripto' : m === 'KOMODITAS' ? 'Emas' : 'Semua'}</button>`).join('')}
+          ${['Semua', 'IDX', 'US', 'CRYPTO', 'GLOBAL', 'KOMODITAS'].map((m) => `<button class="chip ${S.market === m ? 'on' : ''}" data-act="mkt" data-v="${m}">${{ IDX: 'Saham IDX', US: 'Saham AS & ETF', CRYPTO: 'Kripto', GLOBAL: 'Indeks, Valas & Komoditas', KOMODITAS: 'Emas' }[m] || 'Semua'}</button>`).join('')}
+          <a class="chip" href="#semua">Semua pasar →</a>
         </div>
         <div class="tools" id="cat-bar">
           ${cats.slice(0, 12).map((c) => `<button class="chip ${S.cat === c ? 'on' : ''}" data-act="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}
@@ -266,11 +266,11 @@ function fillTable() {
   t.innerHTML = `<thead><tr><th></th><th>Aset</th><th class="r" data-act="sort" data-v="price">Harga${arr('price')}</th><th class="r" data-act="sort" data-v="c24">1 H${arr('c24')}</th><th class="r hide-s" data-act="sort" data-v="c7">7 H${arr('c7')}</th><th class="r hide-s" data-act="sort" data-v="score">Setup${arr('score')}</th><th class="hide-s">Tren</th></tr></thead><tbody>` +
     (l.length ? l.map((a) => {
       const tech = computeTech(a);
-      const spData = a.market === 'IDX' ? a.s.slice(-20) : a.s.slice(-168).filter((_, i) => i % 4 === 0);
+      const spData = a.src === 'yahoo' ? a.s.slice(-20) : a.s.slice(-168).filter((_, i) => i % 4 === 0);
       const scCls = tech.setupScore >= 70 ? 'up' : tech.setupScore <= 40 ? 'down' : '';
       return `<tr data-act="sel" data-id="${a.id}" class="${S.sel === a.id ? 'sel' : ''}">
         <td><button class="star ${W.includes(a.id) ? 'on' : ''}" data-act="star" data-id="${a.id}" aria-label="Pantau ${a.id}">★</button></td>
-        <td class="asym">${a.id}<span class="mktag ${a.market === 'IDX' ? 'idx' : 'crypto'}">${a.market === 'IDX' ? 'IDX' : a.market === 'KOMODITAS' ? 'AU' : 'CR'}</span><small>${esc(a.name)}</small></td>
+        <td class="asym">${a.id}<span class="mktag ${mktTag(a)[0]}">${mktTag(a)[1]}</span><small>${esc(a.name)}</small></td>
         <td class="r num" data-p="${a.id}"></td>
         <td class="r num" data-c24="${a.id}"></td>
         <td class="r num hide-s" data-c7="${a.id}"></td>
@@ -288,7 +288,7 @@ function statsHTML(a) {
     <div><span>RSI 14 · ATR</span><b>${nf(tech.rsi14, 1)} · ${nf(tech.atrPct, 1)}%</b></div>
     <div><span>7 hari</span><b class="${cls(chg(a, 7))}">${pct(chg(a, 7))}</b></div>
     <div><span>30 hari</span><b class="${cls(chg(a, 30))}">${pct(chg(a, 30))}</b></div>
-    <div><span>${a.market === 'IDX' ? 'Nilai transaksi' : 'Nilai transaksi 24j'}</span><b>${a.market === 'IDX' ? compactIdr(a.valIdr || 0) : (capNow(a) ? compact(capNow(a)) : '—')}</b></div>`;
+    <div><span>${a.src === 'yahoo' ? 'Nilai transaksi' : 'Nilai transaksi 24j'}</span><b>${a.market === 'IDX' ? compactIdr(a.valIdr || 0) : (capNow(a) ? compact(capNow(a)) : '—')}</b></div>`;
 }
 
 function bookReal(a) {
@@ -319,15 +319,15 @@ function fillDetail() {
   if (!isReady(a)) { const r = ASSETS.find(isReady); if (r) a = r; }
   S.sel = a.id;
   if (!isReady(a)) { d.innerHTML = `<p class="sub" style="padding:16px">${NET.idx === 'err' && NET.crypto === 'err' ? 'Data harga belum bisa dimuat. Mencoba lagi otomatis tiap menit.' : 'Memuat harga asli…'}</p>`; return; }
-  const tfs = a.market === 'IDX' ? TF_IDX : TF_CRYPTO;
-  if (!tfs.some((t) => t[0] === S.tf)) S.tf = a.market === 'IDX' ? '30H' : '7H';
+  const tfs = a.src === 'yahoo' ? TF_IDX : TF_CRYPTO;
+  if (!tfs.some((t) => t[0] === S.tf)) S.tf = a.src === 'yahoo' ? '30H' : '7H';
   const tech = computeTech(a);
   const scBadge = tech.setupScore >= 70 ? 'bull' : tech.setupScore <= 40 ? 'bear' : 'gold';
 
   d.innerHTML = `<div class="dh">
       <div>
         <div class="sym">${a.id}<span>${esc(a.name)}</span></div>
-        <div class="sub">${a.market === 'IDX' ? 'Bursa Efek Indonesia (IDX)' : a.market} · ${esc(a.cat)}</div>
+        <div class="sub">${{ IDX: 'Bursa Efek Indonesia (IDX)', US: 'Bursa AS (NYSE/Nasdaq) · harga dolar AS', GLOBAL: 'Pasar global · Yahoo Finance', CRYPTO: 'Binance · pasangan USDT', KOMODITAS: 'Token emas PAXG · Binance' }[a.market] || a.market} · ${esc(a.cat)}</div>
         <div class="big num" data-p="${a.id}"></div>
         <div class="row" style="flex-wrap:wrap;gap:6px">
           <span class="pill" data-c24="${a.id}"></span>
@@ -380,9 +380,9 @@ function drawDetail(force) {
     if (S.ct === 'candle' && S.tf !== 'LIVE') {
       const cs = makeCandlesForDetail(a);
       drawCandles(ch, cs, {
-        yfmt: axisMoney,
+        yfmt: a.unit === 'pt' ? LL.ptFmt : axisMoney,
         tfmt: (v) => moneyAsset(a, v),
-        xl: (i, n) => a.market === 'IDX' ? xlDetail(a, i, n) : agoH((n - 1 - i) * (CG_CRYPTO[S.tf] ? CG_CRYPTO[S.tf][0] : 4)),
+        xl: (i, n) => a.src === 'yahoo' ? xlDetail(a, i, n) : agoH((n - 1 - i) * (CG_CRYPTO[S.tf] ? CG_CRYPTO[S.tf][0] : 4)),
         fibo,
         label: 'Candlestick ' + a.name,
       });
@@ -391,7 +391,7 @@ function drawDetail(force) {
       if (S.ma && data.length > 20) ser.push({ name: 'MA20', data: sma(data, 20), c: '--warn', w: 1.5, dot: false });
       drawChart(ch, ser, {
         h: 250,
-        yfmt: axisMoney,
+        yfmt: a.unit === 'pt' ? LL.ptFmt : axisMoney,
         tfmt: (v) => moneyAsset(a, v),
         xl: (i, n) => xlDetail(a, i, n),
         fibo,
@@ -440,7 +440,7 @@ function fillAssetNews() {
 
 async function pollBook() {
   if (NET.crypto !== 'live' || document.hidden || LL.getCurView() !== 'pasar') return;
-  const a = A[S.sel]; if (!a || a.market === 'IDX') return;
+  const a = A[S.sel]; if (!a || a.src === 'yahoo') return;
   try {
     const d = await bget('/api/v3/depth?symbol=' + a.sym + '&limit=10'), k = a.k;
     NET.book[a.id] = { t: Date.now(), asks: d.asks.map(([p, q]) => [+p * k, +q / k]), bids: d.bids.map(([p, q]) => [+p * k, +q / k]) };
@@ -450,7 +450,7 @@ async function pollBook() {
 
 function tickPasar(n) {
   tickN = n;
-  if (A[S.sel] && A[S.sel].market !== 'IDX') drawDetail(false);
+  if (A[S.sel] && A[S.sel].src !== 'yahoo') drawDetail(false);
   if (n % 4 === 0 && $('#stats')) $('#stats').innerHTML = statsHTML(A[S.sel]);
   if (n % 8 === 0) fillHeat();
   if (n % 12 === 0) fillBrief();
@@ -664,6 +664,7 @@ function renderScanner(force) {
     </div>
     <div class="seg" id="scmkt">
       <button class="${SC.market === 'IDX' ? 'on' : ''}" data-act="scmkt" data-v="IDX">Saham IDX</button>
+      <button class="${SC.market === 'US' ? 'on' : ''}" data-act="scmkt" data-v="US">Saham AS &amp; ETF</button>
       <button class="${SC.market === 'CRYPTO' ? 'on' : ''}" data-act="scmkt" data-v="CRYPTO">Kripto</button>
       <button class="${SC.market === 'Semua' ? 'on' : ''}" data-act="scmkt" data-v="Semua">Semua</button>
     </div>
@@ -674,7 +675,7 @@ function renderScanner(force) {
 }
 
 function scanPool() {
-  return ASSETS.filter(isReady).filter((a) => SC.market === 'Semua' ? a.market !== 'KOMODITAS' : a.market === SC.market)
+  return ASSETS.filter(isReady).filter((a) => SC.market === 'Semua' ? a.market !== 'KOMODITAS' && a.market !== 'GLOBAL' : a.market === SC.market)
     .map((a) => ({ a, t: computeTech(a) }));
 }
 
@@ -733,7 +734,7 @@ function fillFiboScanner() {
         return `<div class="scard">
           <div class="scard-main">
             <div>
-              <div class="asym">${a.id}<span class="mktag ${a.market === 'IDX' ? 'idx' : 'crypto'}">${a.market === 'IDX' ? 'IDX' : 'CR'}</span><small>${esc(a.name)} · ${esc(a.cat)}</small></div>
+              <div class="asym">${a.id}<span class="mktag ${mktTag(a)[0]}">${mktTag(a)[1]}</span><small>${esc(a.name)} · ${esc(a.cat)}</small></div>
               <div class="row" style="margin-top:4px;gap:8px"><b class="num">${moneyAsset(a)}</b><span class="num ${cls(chg(a, 1))}">${pct(chg(a, 1))}</span></div>
             </div>
             <div class="fbar-wrap">

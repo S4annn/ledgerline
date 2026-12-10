@@ -46,6 +46,7 @@ const NET = {
   crypto: 'conn', // 'conn' | 'live' | 'err'
   idx: 'conn',    // 'conn' | 'live' | 'err'
   macro: 'conn',  // 'conn' | 'live' | 'err'
+  global: 'conn', // saham AS, ETF, indeks dunia, valas, komoditas (Yahoo)
   last: 0,
   book: {},
   errCrypto: false,
@@ -69,7 +70,23 @@ function money(u, sign) {
   const s = v < 0 ? '−' : (sign && v > 0 ? '+' : '');
   return s + (CUR === 'IDR' ? 'Rp' : '$') + nf(a, d);
 }
+// Satuan asli aset Yahoo: IDX dalam rupiah, saham AS dalam dolar, indeks/valas/komoditas dalam poin.
+const fxOf = (a) => (a && a.market === 'IDX' ? 1 / RATE : 1);
+const ptFmt = (v) => { const x = Math.abs(v); return nf(v, x >= 1000 ? 2 : x >= 10 ? 2 : x >= 1 ? 4 : 5); };
+// Label pasar singkat + kelas warna untuk tabel
+function mktTag(a) {
+  if (!a) return ['crypto', '?'];
+  if (a.market === 'IDX') return ['idx', 'IDX'];
+  if (a.market === 'US') return ['us', a.cat === 'ETF' ? 'ETF' : 'AS'];
+  if (a.market === 'GLOBAL') return ['glb', a.cat === 'Valas' ? 'FX' : a.cat === 'Komoditas' ? 'KOM' : a.cat === 'Obligasi' ? 'OBL' : 'IDK'];
+  if (a.market === 'KOMODITAS') return ['crypto', 'AU'];
+  return ['crypto', 'CR'];
+}
 function moneyAsset(a, u, sign) {
+  if (a && a.unit === 'pt') {
+    const v = u !== undefined ? u : a.price;
+    return (sign && v > 0 ? '+' : '') + ptFmt(v);
+  }
   if (a && a.market === 'IDX' && CUR === 'IDR') {
     const idr = u !== undefined ? Math.round(u * RATE) : Math.round(a.priceIdr || a.price * RATE);
     const s = idr < 0 ? '−' : (sign && idr > 0 ? '+' : '');
@@ -183,9 +200,11 @@ const BYSYM = {};
 
 function initAsset(a) {
   a.k = a.id === 'XAU' ? 1 / 31.1035 : 1;
-  if (a.market === 'IDX') {
+  a.src = a.src || (a.market === 'IDX' || a.market === 'US' || a.market === 'GLOBAL' ? 'yahoo' : 'binance');
+  a.unit = a.unit || (a.market === 'IDX' ? 'IDR' : a.market === 'GLOBAL' ? 'pt' : 'USD');
+  if (a.src === 'yahoo') {
     a.freq = '1d';
-    a.sym = a.id + '.JK';
+    if (a.market === 'IDX') a.sym = a.id + '.JK';
     // Belum ada angka sampai data asli dari Yahoo Finance masuk (tidak ada harga karangan)
     a.s = []; a.live = []; a.price = 0; a.priceIdr = 0; a.valIdr = 0;
     a.loaded = false;
@@ -232,7 +251,7 @@ function rsi(d, p = 14) {
 
 function chg(a, days) {
   if (!a || !a.s || a.s.length < 2) return 0;
-  if (a.market === 'IDX') {
+  if (a.src === 'yahoo') {
     if (days === 1 && a.c1d !== undefined) return a.c1d;
     if (days === 7 && a.c7d !== undefined) return a.c7d;
     if (days === 30 && a.c30d !== undefined) return a.c30d;
@@ -273,7 +292,8 @@ function volDaily(a, days = 30) {
 // kripto = jumlah quote volume 24 jam terakhir (Binance). Dipakai untuk ukuran peta pasar.
 const capNow = (a) => {
   if (!isReady(a)) return 0;
-  if (a.market === 'IDX') return (a.valIdr || 0) / RATE;
+  if (a.market === 'GLOBAL') return 0;
+  if (a.src === 'yahoo') return (a.valIdr || 0) * fxOf(a);
   return a.qv ? sum(a.qv.slice(-24)) : 0;
 };
 
@@ -299,12 +319,12 @@ function detectCandlesClient(bars) {
 
 function computeTech(a) {
   // Jika sudah punya data teknikal dari backend (IDX live), kembalikan langsung (konversi level Fibo ke USD)
-  if (a.market === 'IDX' && a.fiboLevelsIdr) {
-    const lvUsd = {};
-    Object.keys(a.fiboLevelsIdr).forEach((k) => { lvUsd[k] = a.fiboLevelsIdr[k] / RATE; });
+  if (a.src === 'yahoo' && a.fiboLevelsIdr) {
+    const lvUsd = {}, f = fxOf(a);
+    Object.keys(a.fiboLevelsIdr).forEach((k) => { lvUsd[k] = a.fiboLevelsIdr[k] * f; });
     return {
-      swingHi: a.swingHiIdr / RATE,
-      swingLo: a.swingLoIdr / RATE,
+      swingHi: a.swingHiIdr * f,
+      swingLo: a.swingLoIdr * f,
       fiboPos: a.fiboPos,
       fiboZone: a.fiboZone,
       fiboLevels: lvUsd,
@@ -687,25 +707,37 @@ const NEWS = {
 function rescaleIdxUsd() {
   ASSETS.forEach((a) => {
     if (a.market !== 'IDX' || !a.barsRaw) return;
-    a.price = a.priceIdr / RATE;
-    a.s = a.barsRaw.map((b) => b[4] / RATE);
-    a.op = a.barsRaw.map((b) => b[1] / RATE);
-    a.hi = a.barsRaw.map((b) => b[2] / RATE);
-    a.lo = a.barsRaw.map((b) => b[3] / RATE);
+    const f = fxOf(a);
+    a.price = a.priceIdr * f;
+    a.s = a.barsRaw.map((b) => b[4] * f);
+    a.op = a.barsRaw.map((b) => b[1] * f);
+    a.hi = a.barsRaw.map((b) => b[2] * f);
+    a.lo = a.barsRaw.map((b) => b[3] * f);
     a.live = a.s.slice(-30);
   });
 }
 
+// Memasukkan satu aset dari Yahoo (saham IDX, saham/ETF AS, indeks, valas, komoditas).
+// Field *Idr menyimpan angka dalam satuan asli aset (rupiah untuk IDX, dolar/poin untuk lainnya).
 function ingestIdxItem(d) {
+  const market = d.market || 'IDX';
   let a = A[d.id];
+  if (a && a.market !== market) {
+    // kode sama dipakai pasar lain (mis. LINK kripto vs LINK saham): pakai id bersufiks
+    d = { ...d, id: d.id + (market === 'IDX' ? '.JK' : market === 'US' ? '.US' : '.G') };
+    a = A[d.id];
+  }
   if (!a) {
-    a = { id: d.id, name: d.name || d.id, cat: d.sector || 'IDX', market: 'IDX', sym: d.sym || d.id + '.JK' };
+    a = { id: d.id, name: d.name || d.id, cat: d.sector || market, market, sym: d.sym || (market === 'IDX' ? d.id + '.JK' : d.id), src: 'yahoo', unit: d.unit };
     initAsset(a);
   }
+  if (d.unit) a.unit = d.unit;
+  a.ccy = d.ccy || a.ccy;
+  const f = fxOf(a);
   a.name = d.name || a.name;
   a.cat = d.sector || a.cat;
   a.priceIdr = d.price;
-  a.price = d.price / RATE;
+  a.price = d.price * f;
   a.p = a.price;
   a.prevIdr = d.prev;
   a.c1d = d.c1d;
@@ -732,11 +764,11 @@ function ingestIdxItem(d) {
   a.rank = d.rank;
   a.barsRaw = d.bars || [];
   a.ts = a.barsRaw.map((b) => b[0]);
-  a.op = a.barsRaw.map((b) => b[1] / RATE);
-  a.hi = a.barsRaw.map((b) => b[2] / RATE);
-  a.lo = a.barsRaw.map((b) => b[3] / RATE);
-  a.s = a.barsRaw.map((b) => b[4] / RATE);
-  a.qv = a.barsRaw.map((b) => (b[4] * b[5]) / RATE);
+  a.op = a.barsRaw.map((b) => b[1] * f);
+  a.hi = a.barsRaw.map((b) => b[2] * f);
+  a.lo = a.barsRaw.map((b) => b[3] * f);
+  a.s = a.barsRaw.map((b) => b[4] * f);
+  a.qv = a.barsRaw.map((b) => (b[4] * b[5]) * f);
   a.live = a.s.slice(-30);
   a.loaded = true;
   return a;
@@ -774,7 +806,7 @@ async function histOfCrypto(a) {
 }
 
 async function loadCryptoAll() {
-  const out = {}, q = ASSETS.filter((a) => a.market !== 'IDX');
+  const out = {}, q = ASSETS.filter((a) => a.src === 'binance');
   await Promise.all([0, 1, 2, 3].map(async () => {
     while (q.length) { const a = q.shift(); out[a.id] = await histOfCrypto(a); }
   }));
@@ -798,7 +830,7 @@ async function loadRate() {
 
 function openWS() {
   if (NET.ws) return;
-  const st = ASSETS.filter((a) => a.market !== 'IDX').map((a) => a.sym.toLowerCase() + '@miniTicker').join('/');
+  const st = ASSETS.filter((a) => a.src === 'binance').map((a) => a.sym.toLowerCase() + '@miniTicker').join('/');
   let ws;
   try { ws = new WebSocket('wss://data-stream.binance.vision/stream?streams=' + st); } catch (e) { return; }
   ws.onmessage = (e) => {
@@ -813,7 +845,7 @@ function openWS() {
 
 async function pollCryptoPrices() {
   try {
-    const sy = encodeURIComponent(JSON.stringify(ASSETS.filter((a) => a.market !== 'IDX').map((a) => a.sym)));
+    const sy = encodeURIComponent(JSON.stringify(ASSETS.filter((a) => a.src === 'binance').map((a) => a.sym)));
     const j = await bget('/api/v3/ticker/price?symbols=' + sy);
     j.forEach((x) => { const a = BYSYM[x.symbol]; if (a && +x.price > 0) a.px = +x.price * a.k; });
     NET.last = Date.now();
@@ -855,6 +887,99 @@ async function loadStockOnDemand(sym) {
     toast('Gagal memuat ' + clean + ': pastikan berjalan di Netlify/server lokal dan kode BEI valid', 'bad');
     return null;
   }
+}
+
+/* ---------- pasar lengkap: global, kripto Binance, daftar IDX, pencarian ---------- */
+async function loadGlobal() {
+  NET.global = 'conn';
+  try {
+    const r = await fetch('/.netlify/functions/market?type=global');
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    if (!j.items || !j.items.length) throw new Error('empty');
+    j.items.forEach(ingestIdxItem);
+    NET.global = 'live';
+  } catch (e) {
+    NET.global = 'err';
+    setTimeout(loadGlobal, 90000);
+  }
+  if (LL.onDataUpdate) LL.onDataUpdate('global');
+}
+
+// Muat aset Yahoo apa pun (saham IDX/AS, ETF, indeks, valas, komoditas) lewat simbolnya
+async function loadYahooOnDemand(sym, mkt) {
+  const s = String(sym || '').trim().toUpperCase();
+  if (!s) return null;
+  const hit = ASSETS.find((a) => a.src === 'yahoo' && (a.sym === s || a.id === s) && a.loaded);
+  if (hit) return hit;
+  toast('Memuat ' + s + '…');
+  try {
+    const r = await fetch('/.netlify/functions/market?type=stock&sym=' + encodeURIComponent(s) + (mkt ? '&mkt=' + mkt : ''));
+    if (!r.ok) throw new Error('tidak ditemukan');
+    const j = await r.json();
+    if (!j.item) throw new Error('data kosong');
+    const a = ingestIdxItem(j.item);
+    toast(a.id + ' dimuat · ' + moneyAsset(a), 'good');
+    if (LL.onDataUpdate) LL.onDataUpdate('stock');
+    return a;
+  } catch (e) {
+    toast('Gagal memuat ' + s + ' dari Yahoo Finance', 'bad');
+    return null;
+  }
+}
+
+// Muat koin Binance apa pun (pasangan USDT) lengkap dengan riwayat per jam 90 hari
+async function loadCryptoOnDemand(base) {
+  const b = String(base || '').trim().toUpperCase().replace(/USDT$/, '').replace(/[^A-Z0-9]/g, '');
+  if (!b) return null;
+  const sym = b + 'USDT';
+  if (BYSYM[sym] && BYSYM[sym].loaded) return BYSYM[sym];
+  let a = BYSYM[sym];
+  if (!a) {
+    const id = A[b] ? b + '.C' : b;
+    a = { id, name: b, cat: 'Kripto', market: 'CRYPTO', sym, src: 'binance' };
+    initAsset(a);
+  }
+  toast('Memuat ' + sym + ' dari Binance…');
+  try {
+    const o = await histOfCrypto(a);
+    a.s = o.s; a.ts = o.ts; a.hi = o.hi; a.lo = o.lo; a.qv = o.qv; a.live = o.live;
+    a.price = a.px = o.s[o.s.length - 1]; a.live[a.live.length - 1] = a.price; a.p = a.price; a.loaded = true;
+    if (NET.ws) { try { const w = NET.ws; NET.ws = null; w.close(); } catch (e) {} }
+    if (NET.crypto === 'live') openWS();
+    toast(a.id + ' dimuat · ' + moneyAsset(a), 'good');
+    if (LL.onDataUpdate) LL.onDataUpdate('stock');
+    return a;
+  } catch (e) {
+    toast('Gagal memuat ' + sym + ': riwayat Binance tidak cukup atau koin tidak aktif', 'bad');
+    return null;
+  }
+}
+
+// Semua pasangan USDT aktif di Binance (harga & statistik 24 jam asli)
+const STABLES = new Set(['USDC', 'FDUSD', 'TUSD', 'USDP', 'DAI', 'BUSD', 'EUR', 'EURI', 'AEUR', 'USDE', 'PYUSD', 'GBP', 'TRY', 'BRL', 'XUSD', 'USD1', 'BFUSD', 'RLUSD', 'U']);
+const DIR = { crypto: null, cryptoAt: 0, idx: null, idxErr: false };
+async function loadBinanceDirectory(force) {
+  if (!force && DIR.crypto && Date.now() - DIR.cryptoAt < 60000) return DIR.crypto;
+  const j = await bget('/api/v3/ticker/24hr');
+  DIR.crypto = j.filter((x) => /USDT$/.test(x.symbol))
+    .map((x) => ({ base: x.symbol.slice(0, -4), sym: x.symbol, price: +x.lastPrice, chg: +x.priceChangePercent / 100, hi: +x.highPrice, lo: +x.lowPrice, qv: +x.quoteVolume, n: +x.count }))
+    .filter((x) => x.price > 0 && x.n > 0 && x.qv > 0 && !STABLES.has(x.base) && !/(UP|DOWN|BULL|BEAR)$/.test(x.base));
+  DIR.cryptoAt = Date.now();
+  return DIR.crypto;
+}
+async function loadIdxDirectory() {
+  if (DIR.idx) return DIR.idx;
+  const r = await fetch('/.netlify/functions/market?type=idxlist');
+  if (!r.ok) { DIR.idxErr = true; throw new Error('daftar IDX tidak tersedia'); }
+  const j = await r.json();
+  DIR.idx = j.items || [];
+  return DIR.idx;
+}
+async function searchYahoo(q) {
+  const r = await fetch('/.netlify/functions/market?type=search&q=' + encodeURIComponent(q));
+  if (!r.ok) throw new Error('pencarian gagal');
+  return (await r.json()).items || [];
 }
 
 async function loadMacro() {
@@ -991,7 +1116,7 @@ Object.assign(LL, {
   START_USD, FEE_CRYPTO, FEE_IDX, NET, MACRO, NEWS, ASSETS, A, BYSYM, isReady,
   rng, gauss, sma, rsi, chg, dailyCloses, volDaily, capNow, computeTech, sentiment, sLabel,
   drawChart, drawCandles, spark, gauge, squarify, donut, flip, buildTape, updatePrices,
-  goLive, loadIDX, loadMacro, loadNews, loadFng, loadStockOnDemand, pollCryptoPrices, bget, syncSrc, syncRailRegime,
+  goLive, loadIDX, loadMacro, loadNews, loadFng, loadStockOnDemand, loadGlobal, loadYahooOnDemand, loadCryptoOnDemand, loadBinanceDirectory, loadIdxDirectory, searchYahoo, DIR, mktTag, fxOf, ptFmt, pollCryptoPrices, bget, syncSrc, syncRailRegime,
   dlCSV, pushNote, agoH, agoD, agoN, fngLabel,
 });
 })();

@@ -359,3 +359,11 @@ tr.sel td{background:color-mix(in srgb,var(--amber) 22%,transparent)}
 .anews li a .sub{display:block;margin-top:2px}
 
 #nav a.nav-ext{color:var(--muted);font-size:.82em}
+
+/* Semua pasar */
+.mktag.us{border-color:var(--up);color:var(--up)}.mktag.glb{border-color:var(--muted);color:var(--muted)}
+.mx-count{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px}
+.mx-tabs{margin-top:16px;flex-wrap:wrap}.mx-tools{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mx-tools input{flex:1 1 220px;border:1px solid var(--ink);background:var(--surface);padding:7px 10px}
+.mx-t td{vertical-align:middle}.mx-t .btn.sm{white-space:nowrap}
+@media (max-width:640px){.mx-count{grid-template-columns:repeat(2,minmax(0,1fr))}}

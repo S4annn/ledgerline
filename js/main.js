@@ -18,14 +18,14 @@ const {
   renderKalkulator, calcAll, shareCalcUrl, applyCalcParams,
   renderBelajar, quizHTML, renderTentang,
   csvJ, csvReal, csvP,
-  renderEmiten, fillEmiten, renderLaporan, fillLaporan,
+  renderEmiten, fillEmiten, renderLaporan, fillLaporan, renderSemua, fillSemua, loadGlobal,
 } = LL;
 
-const VIEWS = ['pasar', 'risiko', 'scanner', 'berita', 'portofolio', 'simulator', 'lab', 'kalkulator', 'belajar', 'tentang', 'laporan', 'emiten'];
+const VIEWS = ['pasar', 'risiko', 'scanner', 'berita', 'portofolio', 'simulator', 'lab', 'kalkulator', 'belajar', 'tentang', 'laporan', 'emiten', 'semua'];
 const TITLES = {
   pasar: 'Pasar', risiko: 'Risiko Makro', scanner: 'Scanner & Rank', berita: 'Berita & Sentimen',
   portofolio: 'Portofolio', simulator: 'Simulator & Jurnal', lab: 'Lab Strategi', kalkulator: '7 Kalkulator',
-  belajar: 'Belajar', tentang: 'Tentang', laporan: 'Laporan Harian', emiten: 'Analisis Emiten',
+  belajar: 'Belajar', tentang: 'Tentang', laporan: 'Laporan Harian', emiten: 'Analisis Emiten', semua: 'Semua Pasar',
 };
 
 const R = {
@@ -41,6 +41,7 @@ const R = {
   tentang: { r: renderTentang },
   laporan: { r: renderLaporan },
   emiten: { r: renderEmiten },
+  semua: { r: renderSemua },
 };
 
 let CURV = 'pasar', timer = null, running = true, tickN = 0;
@@ -160,6 +161,7 @@ function tick() {
 
 LL.onDataUpdate = (kind) => {
   if ((CURV === 'laporan' || CURV === 'emiten') && kind !== 'news-start') { R[CURV].r(); syncRailRegime(); return; }
+  if (CURV === 'semua' && kind !== 'news-start') { fillSemua(true); return; }
   if (kind === 'idx' || kind === 'crypto' || kind === 'stock') {
     buildTape();
     LL.resetResearchBuilt();
@@ -445,13 +447,14 @@ setRun(true);
 goLive();
 loadIDX();
 loadMacro();
+loadGlobal();
 loadNews();
 loadFng();
 
 // Periodic refresh
 setInterval(() => { if (NET.crypto === 'live' && Date.now() - NET.last > 8000) pollCryptoPrices(); syncSrc(); }, 4000);
 setInterval(pollBook, 3000);
-setInterval(() => { loadIDX(); loadMacro(); loadNews(); }, 5 * 60 * 1000);
+setInterval(() => { loadIDX(); loadMacro(); loadNews(); loadGlobal(); }, 5 * 60 * 1000);
 setInterval(loadFng, 30 * 60 * 1000);
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

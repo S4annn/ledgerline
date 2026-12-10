@@ -9,10 +9,12 @@ const {
 } = LL;
 
 const assetOpts = (selId) => {
-  const idx = ASSETS.filter((a) => a.market === 'IDX' && isReady(a));
-  const cr = ASSETS.filter((a) => a.market !== 'IDX' && isReady(a));
-  return `<optgroup label="Saham IDX (BEI)">${idx.map((a) => `<option value="${a.id}" ${a.id === selId ? 'selected' : ''}>${a.id} · ${esc(a.name)}</option>`).join('')}</optgroup>` +
-    `<optgroup label="Kripto &amp; Emas">${cr.map((a) => `<option value="${a.id}" ${a.id === selId ? 'selected' : ''}>${a.id} · ${esc(a.name)}</option>`).join('')}</optgroup>`;
+  // Indeks, valas, dan komoditas futures hanya dipantau, tidak diperdagangkan di simulator
+  const grp = (label, l) => (l.length ? `<optgroup label="${label}">${l.map((a) => `<option value="${a.id}" ${a.id === selId ? 'selected' : ''}>${a.id} · ${esc(a.name)}</option>`).join('')}</optgroup>` : '');
+  const rd = ASSETS.filter(isReady);
+  return grp('Saham IDX (BEI)', rd.filter((a) => a.market === 'IDX')) +
+    grp('Saham AS &amp; ETF', rd.filter((a) => a.market === 'US')) +
+    grp('Kripto &amp; Emas', rd.filter((a) => a.src === 'binance'));
 };
 
 /* ==========================================================================
@@ -195,7 +197,7 @@ function fillPF(light) {
 
   $('#pf-tbl').innerHTML = `<thead><tr><th>Aset</th><th class="r">Jumlah</th><th class="r hide-s">Rata-rata</th><th class="r">Harga</th><th class="r">Nilai</th><th class="r">Untung/rugi</th><th class="hide-s">Bobot</th><th></th></tr></thead><tbody>${
     rows.length ? sorted.map((r, i) => `<tr>
-      <td class="asym">${r.a.id}<span class="mktag ${r.a.market === 'IDX' ? 'idx' : 'crypto'}">${r.a.market === 'IDX' ? 'IDX' : r.a.market === 'KOMODITAS' ? 'AU' : 'CR'}</span><small>${esc(r.a.name)}</small></td>
+      <td class="asym">${r.a.id}<span class="mktag ${LL.mktTag(r.a)[0]}">${LL.mktTag(r.a)[1]}</span><small>${esc(r.a.name)}</small></td>
       <td class="r num">${nf(r.h.qty, r.h.qty < 1 ? 4 : r.a.market === 'IDX' ? 0 : 2)}${r.a.market === 'IDX' ? `<br><small class="sub">${nf(r.h.qty / 100, 1)} lot</small>` : ''}</td>
       <td class="r num hide-s">${moneyAsset(r.a, r.h.avg)}</td>
       <td class="r num">${moneyAsset(r.a)}</td>
@@ -430,8 +432,8 @@ function prevOrder() {
   $$('#so-type button').forEach((b) => b.classList.toggle('on', b.dataset.v === SS.type));
   $('#so-pw').hidden = SS.type !== 'limit';
   $('#so-slw').hidden = $('#so-tpw').hidden = SS.side !== 'buy';
-  const ql = $('#so-qlbl'); if (ql) ql.textContent = a.market === 'IDX' ? 'Jumlah lembar (1 lot = 100)' : 'Jumlah koin';
-  const fi = $('#so-fee-info'); if (fi) fi.textContent = a.market === 'IDX' ? 'Fee IDX: 0,15% beli · 0,25% jual' : 'Fee kripto: 0,10%';
+  const ql = $('#so-qlbl'); if (ql) ql.textContent = a.market === 'IDX' ? 'Jumlah lembar (1 lot = 100)' : a.market === 'US' ? 'Jumlah saham / unit ETF' : 'Jumlah koin';
+  const fi = $('#so-fee-info'); if (fi) fi.textContent = a.market === 'IDX' ? 'Fee IDX: 0,15% beli · 0,25% jual' : a.market === 'US' ? 'Fee saham AS: 0,10%' : 'Fee kripto: 0,10%';
   const g = $('#so-go'); g.className = 'btn wide ' + (SS.side === 'buy' ? 'buy' : 'sell'); g.textContent = (SS.side === 'buy' ? 'Beli ' : 'Jual ') + id;
   const val = q * refPx(), fe = feeOf(id);
   e.innerHTML = `Harga pasar ${id}: <b class="num" data-p="${id}">${moneyAsset(a)}</b>. Kas: ${money(SIM.cash)}${SIM.pos[id] && SIM.pos[id].qty > 1e-12 ? `, tersedia ${nf(SIM.pos[id].qty, a.market === 'IDX' ? 0 : 6)} ${id}` : ''}.${q > 0 ? ` Estimasi ${money(val)} + biaya ${money(val * fe)}.` : ''}`;
@@ -634,7 +636,7 @@ function labMC() {
 
 function labCMP() {
   const d = +$('#cmp-d').value || 30, ids = CMP.ids.filter((x) => A[x] && isReady(A[x]));
-  const topAssets = [...ASSETS.filter((a) => a.market === 'IDX' && isReady(a)).slice(0, 12), ...ASSETS.filter((a) => a.market !== 'IDX' && isReady(a))];
+  const topAssets = [...ASSETS.filter((a) => a.market === 'IDX' && isReady(a)).slice(0, 12), ...ASSETS.filter((a) => a.market !== 'IDX' && isReady(a)).slice(0, 40), ...ids.filter((x) => A[x]).map((x) => A[x])].filter((a, i, arr) => arr.indexOf(a) === i);
   $('#cmp-chips').innerHTML = topAssets.map((a) => `<button class="chip ${ids.includes(a.id) ? 'on' : ''}" data-act="cmpa" data-v="${a.id}">${a.id}</button>`).join('');
   if (!ids.length) { $('#cmp-ch').innerHTML = ''; $('#cmp-tb').innerHTML = '<tbody><tr><td class="sub">Pilih minimal satu aset.</td></tr></tbody>'; return; }
   const ser = ids.map((id) => { const x = dailyCloses(A[id], d + 1); return { id, x, r: x.map((v) => (v / (x[0] || 1)) * 100) }; });
