@@ -844,6 +844,7 @@ function renderBerita() {
     </div>
     <div class="sec">
       <div class="sh"><h3>Aliran Berita &amp; Aksi Korporasi</h3><span class="sub" id="n-count"></span></div>
+      <p class="sub" style="margin:6px 0 10px">Arsip per topik: ${[['dividen', 'Dividen'], ['buyback', 'Buyback'], ['right-issue', 'Right Issue'], ['akuisisi', 'Akuisisi'], ['backdoor-listing', 'Backdoor'], ['ipo', 'IPO'], ['suspensi-arb', 'Suspensi & ARB'], ['laba-kinerja', 'Laba & Kinerja'], ['rups', 'RUPS']].map(([sl, n]) => `<a class="chip" href="/topik/${sl}">${esc(n)}</a>`).join(' ')} <a class="chip" href="/topik">Semua topik →</a></p>
       <div class="nwbar" id="n-mkt"></div>
       <div class="nwbar" id="n-act"></div>
       <div class="nwbar" id="n-ctl"></div>

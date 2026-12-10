@@ -40,3 +40,10 @@ table.list td a{text-decoration:none}table.list td a:hover{text-decoration:under
 footer{border-top:2px solid var(--ink);padding:18px 20px 30px;font-size:.82rem;color:var(--muted)}footer p{max-width:860px;margin:0 auto 8px}
 main,article{min-width:0;overflow-wrap:anywhere}
 @media (max-width:640px){.two{grid-template-columns:minmax(0,1fr)}td,th{padding:6px 4px}.arc{columns:1}.secs div{grid-template-columns:minmax(0,1fr) 70px 64px}}
+
+.ainote{font-size:.78rem;color:var(--muted);border:1px dashed var(--line);padding:8px 10px;margin:14px 0}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tags a,.tags span{font:600 .78rem var(--fm);border:1px solid var(--line);padding:3px 8px;text-decoration:none;background:var(--surface)}.tags small{color:var(--muted)}
+.topics{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.topics a{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);background:var(--surface);padding:12px;text-decoration:none;height:100%}.topics a:hover{border-color:var(--ink)}
+.topics span{font-size:.84rem;color:var(--muted)}.topics em{font:600 .72rem var(--fm);font-style:normal;color:var(--warn)}
+details summary{cursor:pointer;font-size:.86rem;margin:8px 0}

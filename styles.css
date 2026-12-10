@@ -367,3 +367,4 @@ tr.sel td{background:color-mix(in srgb,var(--amber) 22%,transparent)}
 .mx-tools input{flex:1 1 220px;border:1px solid var(--ink);background:var(--surface);padding:7px 10px}
 .mx-t td{vertical-align:middle}.mx-t .btn.sm{white-space:nowrap}
 @media (max-width:640px){.mx-count{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fund-grid{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:900px){.fund-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

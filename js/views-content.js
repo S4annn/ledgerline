@@ -236,6 +236,8 @@ function fillEmiten() {
     </ul>
   </div>
 
+  ${a.market === 'IDX' || a.market === 'US' ? '<div class="sec" id="em-fund"><div class="sh"><h3>Fundamental</h3><span class="sub">Yahoo Finance</span></div><p class="sub">Memuat data fundamental…</p></div>' : ''}
+
   <div class="grid2 sec">
     <div><div class="sh"><h3>Level Kunci</h3><span class="sub">disorot = dalam 1,5% dari harga</span></div>
       <div class="scroll"><table><thead><tr><th>Level</th><th class="r">Harga</th><th class="r">Jarak</th><th class="hide-s">Peran</th></tr></thead><tbody>${lvRows}</tbody></table></div></div>
@@ -256,12 +258,53 @@ function fillEmiten() {
   </div>
   <p class="sub sec">Analisis ini disusun otomatis oleh aturan yang terbuka di halaman ini, bukan oleh analis manusia, dan bukan saran keuangan. Keputusan beli atau jual tetap tanggung jawab masing-masing.</p>`;
 
+  if (a.market === 'IDX' || a.market === 'US') fillFund(a);
   const lvRefs = z.lv.map((x) => x.v);
   const ma = z.dc.map((_, i) => (i < 19 ? null : avg(z.dc.slice(i - 19, i + 1))));
   drawChart($('#em-ch'), [
     { data: z.dc, c: z.dc[z.dc.length - 1] >= z.dc[0] ? '--up' : '--down', name: a.id, area: true },
     { data: ma, c: '--muted', name: 'MA20', dash: true, w: 1.5, dot: false },
   ], { h: 260, refs: lvRefs, yfmt: a.unit === 'pt' ? LL.ptFmt : axisMoney, xl: (i, n, full) => (n - 1 - i === 0 ? 'hari ini' : (n - 1 - i) + ' hr lalu'), label: 'Harga harian ' + a.id });
+}
+
+/* ---------- Fundamental (Yahoo Finance lewat fungsi server) ---------- */
+const FUND = {};
+function fundRows(f) {
+  const cur = f.currency === 'IDR' ? 'Rp' : f.currency === 'USD' ? 'US$' : (f.currency ? f.currency + ' ' : '');
+  const big = (v) => { const x = Math.abs(v); return x >= 1e12 ? nf(v / 1e12, 1) + ' T' : x >= 1e9 ? nf(v / 1e9, 1) + ' M' : x >= 1e6 ? nf(v / 1e6, 1) + ' jt' : nf(v, 0); };
+  const P = (v, d = 1) => nf(v * 100, d) + '%';
+  return [
+    ['Kapitalisasi pasar', f.marketCap != null && cur + big(f.marketCap)],
+    ['PER (trailing)', f.pe != null && nf(f.pe, 1) + 'x'], ['PER (forward)', f.fwdPe != null && nf(f.fwdPe, 1) + 'x'],
+    ['PBV', f.pbv != null && nf(f.pbv, 2) + 'x'], ['ROE', f.roe != null && P(f.roe)], ['ROA', f.roa != null && P(f.roa)],
+    ['Margin laba bersih', f.npm != null && P(f.npm)], ['Margin operasi', f.opm != null && P(f.opm)],
+    ['Dividend yield', f.divYield != null && P(f.divYield, 2)], ['Rasio dividen', f.payout != null && P(f.payout)],
+    ['DER', f.der != null && nf(f.der, 1) + '%'], ['Rasio lancar', f.currentRatio != null && nf(f.currentRatio, 2)],
+    ['Pertumbuhan pendapatan', f.revGrowth != null && P(f.revGrowth)], ['Pertumbuhan laba', f.epsGrowth != null && P(f.epsGrowth)],
+    ['EPS', f.eps != null && cur + nf(f.eps, 2)], ['Pendapatan (TTM)', f.revenue != null && cur + big(f.revenue)],
+    ['Laba bersih (TTM)', f.netIncome != null && cur + big(f.netIncome)], ['Kas', f.cash != null && cur + big(f.cash)],
+    ['Utang', f.debt != null && cur + big(f.debt)], ['Beta', f.beta != null && nf(f.beta, 2)],
+    ['Rentang 52 minggu', f.lo52 != null && f.hi52 != null && cur + nf(f.lo52, f.lo52 < 100 ? 2 : 0) + ' – ' + cur + nf(f.hi52, f.hi52 < 100 ? 2 : 0)],
+  ].filter((r) => r[1]);
+}
+async function fillFund(a) {
+  const el = $('#em-fund'); if (!el) return;
+  const sym = a.market === 'IDX' ? a.id + '.JK' : a.sym || a.id;
+  let f = FUND[sym];
+  if (!f) {
+    try {
+      const r = await fetch('/.netlify/functions/market?type=fund&sym=' + encodeURIComponent(sym));
+      if (!r.ok) throw new Error(r.status);
+      f = FUND[sym] = (await r.json()).item;
+    } catch (e) { f = FUND[sym] = { err: true }; }
+  }
+  const box = $('#em-fund'); if (!box || EM.id !== a.id) return;
+  if (f.err) { box.innerHTML = '<div class="sh"><h3>Fundamental</h3></div><p class="sub">Data fundamental belum tersedia untuk aset ini dari Yahoo Finance.</p>'; return; }
+  const rows = fundRows(f);
+  box.innerHTML = `<div class="sh"><h3>Fundamental</h3><span class="sub">Yahoo Finance · ${esc([f.sector, f.industry].filter(Boolean).join(' · '))}</span></div>
+    <div class="res fund-grid">${rows.map(([k, v]) => tile(k, esc(v))).join('')}</div>
+    ${f.summary ? `<details style="margin-top:10px"><summary class="sub">Profil usaha (bahasa Inggris)</summary><p class="sub" style="margin-top:6px">${esc(f.summary)}</p></details>` : ''}
+    <p class="sub" style="margin-top:8px">Rasio dari laporan keuangan terakhir (trailing 12 bulan), bisa berbeda dengan sumber lain. ${a.market === 'IDX' ? `<a href="/analisis/${a.id.toLowerCase()}">Lihat arsip artikel ${a.id} →</a>` : ''}</p>`;
 }
 
 /* ---------- Laporan Pasar Harian ---------- */

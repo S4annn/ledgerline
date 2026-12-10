@@ -1,5 +1,5 @@
 // Service worker: cangkang aplikasi tersedia offline; data pasar/berita selalu langsung dari jaringan.
-const V = 'll-v7';
+const V = 'll-v8';
 const SHELL = ['./', 'index.html', 'styles.css', 'js/core.js', 'js/views-research.js', 'js/views-tools.js', 'js/views-content.js', 'js/views-markets.js', 'js/main.js', 'icon.svg', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -9,7 +9,7 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url);
-  if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/.netlify/') || /^\/(catatan|analisis|sitemap\.xml|robots\.txt)/.test(u.pathname)) return;
+  if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/.netlify/') || /^\/(catatan|analisis|topik|sitemap\.xml|robots\.txt)/.test(u.pathname)) return;
   e.respondWith(
     fetch(r).then((res) => {
       if (res.ok) { const cp = res.clone(); caches.open(V).then((c) => c.put(r, cp)); }

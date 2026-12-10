@@ -60,12 +60,21 @@ const TICKER_PATTERNS = {
 const ACTION_RULES = [
   { tag: 'Dividen', re: /dividen|dividend|cum date|payout/i },
   { tag: 'Akuisisi', re: /akuisisi|merger|caplok|takeover|acquisition|buyout/i },
-  { tag: 'Right Issue', re: /right issue|rights issue|HMETD|private placement|stock split/i },
+  { tag: 'Right Issue', re: /right issue|rights issue|HMETD|private placement|PMTHMETD/i },
+  { tag: 'Stock Split', re: /stock split|pemecahan saham|reverse split/i },
+  { tag: 'Backdoor Listing', re: /backdoor|reverse takeover|pengendali baru|ganti pengendali|tender offer|penawaran tender/i },
+  { tag: 'IPO', re: /\bIPO\b|penawaran umum perdana|listing perdana|initial public offering|calon emiten/i },
+  { tag: 'Suspensi & ARB', re: /suspensi|suspend|auto reject|\bARB\b|\bARA\b|unusual market|\bUMA\b|full call auction|papan pemantauan/i },
+  { tag: 'Delisting', re: /delisting|delist|go private|hapus pencatatan/i },
+  { tag: 'RUPS', re: /\bRUPS\b|RUPST|RUPSLB|rapat umum pemegang saham|shareholders meeting/i },
+  { tag: 'Ekspansi & Proyek', re: /ekspansi|pabrik baru|smelter|capex|belanja modal|proyek baru|groundbreaking|kontrak baru/i },
+  { tag: 'Obligasi & Sukuk', re: /obligasi|sukuk|surat utang|\bSBN\b|\bORI\b|\bSBR\b|bond/i },
   { tag: 'Buyback', re: /buyback|pembelian kembali saham/i },
   { tag: 'Akumulasi', re: /akumulasi|asing borong|net buy|inflow|borong saham|whale/i },
   { tag: 'Laba & Kinerja', re: /laba|kinerja|pendapatan|kuartal|earnings|revenue|profit/i },
   { tag: 'Makro & BI', re: /bank indonesia|suku bunga|BI rate|inflasi|the fed|rupiah|APBN|IHSG|tarif/i },
-  { tag: 'ETF & Institusi', re: /\bETF\b|blackrock|institutional|institusi|sec\b|ojk\b/i },
+  { tag: 'ETF & Institusi', re: /\bETF\b|blackrock|institutional|institusi|\bsec\b/i },
+  { tag: 'Regulasi', re: /\bOJK\b|POJK|regulasi|peraturan|\bBEI\b.*aturan|kebijakan baru|undang-undang/i },
 ];
 
 const POS_WORDS = [

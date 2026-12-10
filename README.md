@@ -27,3 +27,36 @@ Terminal riset pasar multi-aset, manajemen risiko makro, Fibo scanner, berita be
 Semua data, skor setup, sentimen berita, dan simulator bersifat edukatif serta bukan saran keuangan.
 
 Dibuat oleh Sandy Teuku Pranata.
+
+## Deploy ke Netlify (langkah demi langkah)
+
+1. Buka [app.netlify.com](https://app.netlify.com), pilih **Add new site → Import an existing project → GitHub**, lalu pilih repo `ledgerline`.
+2. Build command: **kosongkan**. Publish directory: `.`. Netlify otomatis memasang dependensi dari `package.json` dan menyiapkan fungsi di `netlify/functions`.
+3. Klik **Deploy**. Netlify Blobs (penyimpanan arsip) aktif otomatis, tidak perlu pengaturan.
+4. Setelah online, buka:
+   - `/` untuk terminal utama,
+   - `/catatan` dan `/analisis/bbca` (kunjungan pertama bisa beberapa detik karena artikel sedang dibuat),
+   - `/topik` untuk arsip berita per topik,
+   - `/sitemap.xml`, lalu daftarkan alamat ini di [Google Search Console](https://search.google.com/search-console) agar artikel diindeks.
+5. Fungsi terjadwal (`publish` pukul 16:20 WIB dan `enrich` tiap 10 menit pukul 16:00–19:50 WIB, hari bursa) hanya berjalan di deploy produksi. Riwayat jalannya bisa dilihat di **Logs → Functions**.
+
+### Penulis AI (opsional, gratis)
+
+Tanpa API key, artikel tetap terbit memakai penulis template. Untuk narasi yang lebih hidup:
+
+1. Buat API key gratis di [console.groq.com](https://console.groq.com) (utama) dan/atau [aistudio.google.com](https://aistudio.google.com) (cadangan).
+2. Di Netlify: **Site configuration → Environment variables → Add a variable**:
+   - `GROQ_API_KEY` = key Groq
+   - `GEMINI_API_KEY` = key Gemini (opsional)
+   - `GROQ_MODEL` (opsional, bawaan `llama-3.3-70b-versatile`) dan `GEMINI_MODEL` (opsional, bawaan `gemini-flash-latest`)
+3. Deploy ulang (**Deploys → Trigger deploy**).
+
+Cara kerjanya: AI hanya menulis ulang blok fakta yang sudah dihitung (harga, level, skor, fundamental, judul berita). Setiap angka di hasilnya dicocokkan dengan blok fakta; bila ada angka yang tidak cocok, kata terlarang ("pasti", "dijamin", "rekomendasi beli"), atau format rusak, hasil itu dibuang dan sistem mencoba penyedia berikutnya, lalu kembali ke template. Kebutuhan sekitar 31 panggilan per hari bursa, masih di dalam batas gratis kedua layanan (batas bisa berubah; cek dashboard masing-masing). Di paket gratis Gemini, data yang dikirim dapat dipakai Google untuk meningkatkan produk; yang dikirim hanya data pasar publik.
+
+### Fundamental
+
+PER, PBV, ROE, margin, dividend yield, DER, pertumbuhan, EPS, kapitalisasi, dan profil usaha diambil dari Yahoo Finance (`type=fund`), disimpan di arsip dan disegarkan tiap 7 hari. Tampil di halaman Analisis Emiten aplikasi dan di artikel `/analisis/kode`.
+
+### Topik
+
+Judul berita setiap hari disimpan (`berita/TANGGAL`) dan dikelompokkan ke 17 topik (dividen, buyback, right issue, stock split, akuisisi, backdoor listing, akumulasi, laba & kinerja, IPO, suspensi & ARB, delisting, RUPS, ekspansi, obligasi & sukuk, regulasi, makro & BI, ETF & institusi) di `/topik/nama-topik`, lengkap dengan emiten yang paling sering disebut.

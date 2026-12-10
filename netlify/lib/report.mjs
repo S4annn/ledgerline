@@ -209,6 +209,81 @@ export function buildCatatan(items, ctx) {
   };
 }
 
+
+/* ---------- topik (dari aksi korporasi di judul berita) ---------- */
+export const TOPICS = [
+  ['dividen', 'Dividen', 'Pengumuman dan jadwal dividen emiten.'],
+  ['buyback', 'Buyback', 'Rencana dan pelaksanaan pembelian kembali saham.'],
+  ['right-issue', 'Right Issue', 'Penambahan modal lewat HMETD, private placement, dan sejenisnya.'],
+  ['stock-split', 'Stock Split', 'Pemecahan dan penggabungan nilai nominal saham.'],
+  ['akuisisi', 'Akuisisi', 'Akuisisi, merger, dan pengambilalihan perusahaan.'],
+  ['backdoor-listing', 'Backdoor Listing', 'Pergantian pengendali, tender offer, dan reverse takeover.'],
+  ['akumulasi', 'Akumulasi', 'Berita aksi borong, net buy asing, dan arus dana masuk.'],
+  ['laba-kinerja', 'Laba & Kinerja', 'Laporan keuangan, laba, dan pendapatan emiten.'],
+  ['ipo', 'IPO', 'Penawaran umum perdana dan calon emiten baru.'],
+  ['suspensi-arb', 'Suspensi & ARB', 'Suspensi, auto reject, UMA, dan papan pemantauan khusus.'],
+  ['delisting', 'Delisting', 'Penghapusan pencatatan dan go private.'],
+  ['rups', 'RUPS', 'Rapat umum pemegang saham dan keputusannya.'],
+  ['ekspansi-proyek', 'Ekspansi & Proyek', 'Ekspansi, belanja modal, proyek, dan kontrak baru.'],
+  ['obligasi-sukuk', 'Obligasi & Sukuk', 'Penerbitan obligasi, sukuk, dan surat berharga negara.'],
+  ['regulasi', 'Regulasi', 'Aturan OJK, BEI, dan kebijakan yang memengaruhi pasar.'],
+  ['makro-bi', 'Makro & BI', 'Suku bunga, inflasi, rupiah, dan kebijakan Bank Indonesia.'],
+  ['etf-institusi', 'ETF & Institusi', 'ETF, investor institusi, dan regulator global.'],
+];
+export const topicBySlug = (slug) => TOPICS.find((t) => t[0] === slug);
+export const slugOfTag = (tag) => { const t = TOPICS.find((x) => x[1] === tag); return t ? t[0] : null; };
+
+/* ---------- blok fakta untuk penulis AI (angka ditulis persis seperti di halaman) ---------- */
+export function fmtFund(f) {
+  if (!f) return [];
+  const c = f.currency === 'IDR' ? 'Rp' : f.currency === 'USD' ? 'US$' : (f.currency ? f.currency + ' ' : '');
+  const big = (v) => { const a = Math.abs(v); return a >= 1e12 ? nf(v / 1e12, 1) + ' triliun' : a >= 1e9 ? nf(v / 1e9, 1) + ' miliar' : a >= 1e6 ? nf(v / 1e6, 1) + ' juta' : nf(v, 0); };
+  const L = [];
+  if (f.marketCap != null) L.push(['Kapitalisasi pasar', c + big(f.marketCap)]);
+  if (f.pe != null) L.push(['PER (trailing)', nf(f.pe, 1) + 'x']);
+  if (f.pbv != null) L.push(['PBV', nf(f.pbv, 2) + 'x']);
+  if (f.roe != null) L.push(['ROE', nf(f.roe * 100, 1) + '%']);
+  if (f.npm != null) L.push(['Margin laba bersih', nf(f.npm * 100, 1) + '%']);
+  if (f.divYield != null) L.push(['Dividend yield', nf(f.divYield * 100, 2) + '%']);
+  if (f.payout != null) L.push(['Rasio pembayaran dividen', nf(f.payout * 100, 1) + '%']);
+  if (f.der != null) L.push(['Utang terhadap ekuitas (DER)', nf(f.der, 1) + '%']);
+  if (f.revGrowth != null) L.push(['Pertumbuhan pendapatan (yoy)', nf(f.revGrowth * 100, 1) + '%']);
+  if (f.epsGrowth != null) L.push(['Pertumbuhan laba (yoy)', nf(f.epsGrowth * 100, 1) + '%']);
+  if (f.eps != null) L.push(['Laba per saham (EPS)', (f.currency === 'IDR' ? 'Rp' + nf(f.eps, 2) : nf(f.eps, 2))]);
+  if (f.hi52 != null && f.lo52 != null) L.push(['Rentang 52 minggu', (f.currency === 'IDR' ? rp(f.lo52) + ' – ' + rp(f.hi52) : nf(f.lo52, 2) + ' – ' + nf(f.hi52, 2))]);
+  if (f.beta != null) L.push(['Beta', nf(f.beta, 2)]);
+  return L;
+}
+export function factsEmiten(a, fund) {
+  const L = [
+    `Kode: ${a.id}; nama: ${a.name}; sektor: ${a.sector}; tanggal: ${tglID(a.date)}`,
+    `Harga penutupan: ${rp(a.price)}; perubahan 1 hari: ${pc(a.c1d, 2)}; 7 hari: ${pc(a.c7d, 1)}; 30 hari: ${pc(a.c30d, 1)}`,
+    `MA20: ${rp(a.ma20)}; MA50: ${rp(a.ma50)}; RSI 14: ${nf(a.rsi, 0)}; rata-rata rentang harian (ATR): ${nf(a.atrPct, 1)}%; volume ${nf(a.volRatio, 1)} kali rata-rata 20 hari`,
+    `Swing high: ${rp(a.swingHi)}; swing low: ${rp(a.swingLo)}; zona Fibonacci: ${a.zone}`,
+    `Support terdekat: ${rp(a.sup.v)}; resisten terdekat: ${rp(a.res.v)}${a.res2 ? '; resisten berikutnya: ' + rp(a.res2.v) : ''}; batas rugi teknikal: ${rp(a.stop)}; rasio untung:rugi 1:${nf(a.rr, 1)}`,
+    `Skor setup Ledgerline: ${a.score}/100 (${a.label}); rincian: ${(a.scoreParts || []).map((p) => `${p.k} ${p.v >= 0 ? '+' : ''}${p.v}`).join('; ')}`,
+    `Skenario naik: ${a.scenario.up}`,
+    `Skenario turun: ${a.scenario.down}`,
+  ];
+  a.sections.forEach((s) => { if (/makro|sebelumnya|candle/i.test(s.h)) L.push(`${s.h}: ${s.p}`); });
+  const fl = fmtFund(fund);
+  if (fl.length) L.push('Fundamental (Yahoo Finance): ' + fl.map(([k, v]) => `${k} ${v}`).join('; '));
+  if (a.news && a.news.length) {
+    L.push(`Sentimen berita: ${a.news.length} judul, skor rata-rata ${a.newsScore}%` + (a.acts && a.acts.length ? `; aksi korporasi terdeteksi: ${a.acts.join(', ')}` : ''));
+    a.news.slice(0, 6).forEach((x) => L.push(`Judul berita (${x.s}, ${x.st}): "${x.t}"`));
+  } else L.push('Tidak ada judul berita yang menyebut kode ini hari ini.');
+  return L.join('\n');
+}
+export function factsCatatan(c) {
+  const L = [`Tanggal: ${hariID(c.date)}`, `Ringkasan data: ${c.lead}`];
+  c.sections.forEach((s) => L.push(`${s.h}: ${s.p}`));
+  L.push('Penguat: ' + c.gain.map((x) => `${x.id} (${x.name}) ${rp(x.price)} ${pc(x.c1d, 2)}`).join('; '));
+  L.push('Pelemah: ' + c.lose.map((x) => `${x.id} (${x.name}) ${rp(x.price)} ${pc(x.c1d, 2)}`).join('; '));
+  L.push('Sektor: ' + c.sectors.map((x) => `${x.k} ${pc(x.v, 2)}`).join('; '));
+  Object.entries(c.actions || {}).forEach(([k, l]) => l.slice(0, 3).forEach((x) => L.push(`Berita ${k} (${x.s}): "${x.t}"`)));
+  return L.join('\n');
+}
+
 /* ---------- publikasi ---------- */
 export async function readIndex() {
   const st = await archive();
@@ -234,6 +309,9 @@ export async function publish({ force = false } = {}) {
     const prevArt = prevDate ? await st.get(`emiten/${s.id}/${prevDate}`) : null;
     const art = analyzeArticle(s, { date, news: data.news, macro: data.macro, prev: prevArt && { date: prevArt.date, price: prevArt.price, score: prevArt.score, zone: prevArt.zone } });
     art.final = final; art.genAt = now;
+    // simpan tulisan AI yang sudah ada bila datanya belum berubah (hemat kuota)
+    const old = await st.get(`emiten/${s.id}/${date}`);
+    if (old && old.ai && old.price === art.price && old.score === art.score) art.ai = old.ai;
     arts.push(art);
     await st.set(`emiten/${s.id}/${date}`, art);
     // riwayat skor ringkas per emiten
@@ -246,11 +324,25 @@ export async function publish({ force = false } = {}) {
   }
   const cat = buildCatatan(items, { date, news: data.news, macro: data.macro, arts });
   cat.final = final; cat.genAt = now;
+  { const old = await st.get('catatan/' + date); if (old && old.ai && old.final === final && old.lead === cat.lead) cat.ai = old.ai; }
   cat.list = arts.map((a) => ({ id: a.id, name: a.name, sector: a.sector, title: a.title, score: a.score, zone: a.zone, c1d: a.c1d, price: a.price }));
   await st.set('catatan/' + date, cat);
 
+  // Arsip berita harian + indeks topik (dari aksi korporasi yang terdeteksi di judul)
+  const keepNews = data.news.slice(0, 250).map((x) => ({ t: x.t, u: x.u, s: x.s, d: x.d, m: x.m, g: x.g || [], act: x.act || [], st: x.st, sc: x.sc }));
+  await st.set('berita/' + date, keepNews);
+  const byTopic = {};
+  keepNews.forEach((x) => (x.act || []).forEach((tag) => { const sl = slugOfTag(tag); if (sl) (byTopic[sl] = byTopic[sl] || []).push(x); }));
+  const topicCounts = {};
+  for (const [sl, items] of Object.entries(byTopic)) {
+    const old = (await st.get('topik/' + sl)) || [];
+    const seen = new Set();
+    const merged = [...items, ...old].filter((x) => (seen.has(x.u) ? false : (seen.add(x.u), true))).sort((a, b) => b.d - a.d).slice(0, 400);
+    await st.set('topik/' + sl, merged);
+    topicCounts[sl] = merged.length;
+  }
   const dates = [...new Set([...ix.dates, date])].sort();
   const emiten = [...new Set([...(ix.emiten || []), ...arts.map((a) => a.id)])].sort();
-  await st.set('meta/index', { dates, latest: dates[dates.length - 1], genAt: now, final, emiten });
+  await st.set('meta/index', { dates, latest: dates[dates.length - 1], genAt: now, final, emiten, topics: { ...(ix.topics || {}), ...topicCounts } });
   return { date, count: arts.length, final };
 }

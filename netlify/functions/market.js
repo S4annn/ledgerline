@@ -162,6 +162,50 @@ async function yfSearch(q) {
   } finally { clearTimeout(to); }
 }
 
+
+// ---------- Fundamental (Yahoo Finance quoteSummary) ----------
+// Endpoint ini butuh cookie + crumb; diambil sekali per jam dan dipakai ulang.
+let YF_AUTH = null;
+async function yfAuth(force) {
+  if (!force && YF_AUTH && Date.now() - YF_AUTH.at < 3600e3) return YF_AUTH;
+  const r1 = await fetch('https://fc.yahoo.com/', { headers: YF_HEADERS, redirect: 'manual' });
+  const raw = typeof r1.headers.getSetCookie === 'function' ? r1.headers.getSetCookie() : [r1.headers.get('set-cookie') || ''];
+  const cookie = raw.filter(Boolean).map((c) => c.split(';')[0]).join('; ');
+  const r2 = await fetch('https://query2.finance.yahoo.com/v1/test/getcrumb', { headers: { ...YF_HEADERS, accept: 'text/plain', cookie } });
+  const crumb = (await r2.text()).trim();
+  if (!r2.ok || !crumb || crumb.length > 24 || /[<{\s]/.test(crumb)) throw new Error('crumb Yahoo tidak tersedia');
+  YF_AUTH = { cookie, crumb, at: Date.now() };
+  return YF_AUTH;
+}
+const rv = (x) => (x && typeof x === 'object' ? (typeof x.raw === 'number' ? x.raw : null) : typeof x === 'number' ? x : null);
+async function yfFundamentals(sym) {
+  let auth = await yfAuth();
+  const mods = 'price,summaryDetail,defaultKeyStatistics,financialData,assetProfile';
+  const get = (a) => fetch(`https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(sym)}?modules=${mods}&crumb=${encodeURIComponent(a.crumb)}`, { headers: { ...YF_HEADERS, cookie: a.cookie } });
+  let r = await get(auth);
+  if (r.status === 401 || r.status === 403) { auth = await yfAuth(true); r = await get(auth); }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  const q = j.quoteSummary && j.quoteSummary.result && j.quoteSummary.result[0];
+  if (!q) throw new Error('fundamental kosong');
+  const sd = q.summaryDetail || {}, ks = q.defaultKeyStatistics || {}, fd = q.financialData || {}, ap = q.assetProfile || {}, pr = q.price || {};
+  const out = {
+    sym, currency: pr.currency || sd.currency || '', finCurrency: fd.financialCurrency || '',
+    marketCap: rv(pr.marketCap) || rv(sd.marketCap), pe: rv(sd.trailingPE), fwdPe: rv(sd.forwardPE) || rv(ks.forwardPE),
+    pbv: rv(ks.priceToBook), eps: rv(ks.trailingEps), bvps: rv(ks.bookValue),
+    divYield: rv(sd.dividendYield) != null ? rv(sd.dividendYield) : rv(sd.trailingAnnualDividendYield), divRate: rv(sd.dividendRate) || rv(sd.trailingAnnualDividendRate),
+    payout: rv(sd.payoutRatio), beta: rv(sd.beta), hi52: rv(sd.fiftyTwoWeekHigh), lo52: rv(sd.fiftyTwoWeekLow),
+    roe: rv(fd.returnOnEquity), roa: rv(fd.returnOnAssets), npm: rv(fd.profitMargins), opm: rv(fd.operatingMargins),
+    revGrowth: rv(fd.revenueGrowth), epsGrowth: rv(fd.earningsGrowth), der: rv(fd.debtToEquity), currentRatio: rv(fd.currentRatio),
+    revenue: rv(fd.totalRevenue), netIncome: rv(ks.netIncomeToCommon), ebitda: rv(fd.ebitda), cash: rv(fd.totalCash), debt: rv(fd.totalDebt),
+    shares: rv(ks.sharesOutstanding), sector: ap.sector || '', industry: ap.industry || '', employees: ap.fullTimeEmployees || null,
+    website: ap.website || '', summary: (ap.longBusinessSummary || '').slice(0, 900), at: Date.now(),
+  };
+  const filled = ['pe', 'pbv', 'roe', 'marketCap', 'divYield', 'npm'].filter((k) => out[k] != null).length;
+  if (!filled) throw new Error('data fundamental tidak tersedia');
+  return out;
+}
+
 async function runPool(items, concurrency, fn) {
   const out = new Array(items.length);
   let idx = 0;
@@ -485,6 +529,13 @@ exports.handler = async (event) => {
       return { statusCode: 200, headers: HDR(300), body: JSON.stringify({ items, count: items.length, of: list.length, at: Date.now() }) };
     }
 
+    if (type === 'fund') {
+      const raw = String(q.sym || '').toUpperCase().replace(/[^A-Z0-9.^=-]/g, '').slice(0, 20);
+      if (!raw) return { statusCode: 400, headers: HDR(30), body: JSON.stringify({ error: 'Parameter sym wajib diisi' }) };
+      const f = await yfFundamentals(raw);
+      return { statusCode: 200, headers: HDR(43200), body: JSON.stringify({ item: f, at: Date.now() }) };
+    }
+
     if (type === 'search') {
       const term = String(q.q || '').trim().slice(0, 40);
       if (term.length < 1) return { statusCode: 400, headers: HDR(30), body: JSON.stringify({ error: 'Parameter q wajib diisi' }) };
@@ -529,3 +580,4 @@ exports.handler = async (event) => {
     return { statusCode: 502, headers: HDR(30), body: JSON.stringify({ error: String((e && e.message) || e) }) };
   }
 };
+exports.yfFundamentals = yfFundamentals;
