@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": false,
+  "rewrites": [
+    { "source": "/.netlify/functions/:fn", "destination": "/api/:fn" },
+    { "source": "/catatan", "destination": "/api/pages?p=/catatan" },
+    { "source": "/catatan/:path*", "destination": "/api/pages?p=/catatan/:path*" },
+    { "source": "/analisis", "destination": "/api/pages?p=/analisis" },
+    { "source": "/analisis/:path*", "destination": "/api/pages?p=/analisis/:path*" },
+    { "source": "/topik", "destination": "/api/pages?p=/topik" },
+    { "source": "/topik/:path*", "destination": "/api/pages?p=/topik/:path*" },
+    { "source": "/sitemap.xml", "destination": "/api/pages?p=/sitemap.xml" },
+    { "source": "/robots.txt", "destination": "/api/pages?p=/robots.txt" }
+  ],
+  "crons": [{ "path": "/api/cron", "schedule": "30 9 * * 1-5" }],
+  "functions": {
+    "api/market.js": { "maxDuration": 30 },
+    "api/news.js": { "maxDuration": 20 },
+    "api/pages.mjs": { "maxDuration": 60 },
+    "api/cron.mjs": { "maxDuration": 60 }
+  }
+}

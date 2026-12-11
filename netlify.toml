@@ -5,3 +5,9 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
   included_files = ["netlify/lib/**"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200
+  force = true

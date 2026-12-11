@@ -37,13 +37,40 @@ function blobStore(store) {
   };
 }
 
+// Upstash Redis lewat REST (dipakai di Vercel; juga bisa di Netlify).
+// Env: UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN, atau KV_REST_API_URL + KV_REST_API_TOKEN.
+function redisStore(url, token) {
+  const call = async (cmd) => {
+    const r = await fetch(url, { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(cmd) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error('Redis: ' + (j.error || r.status));
+    return j.result;
+  };
+  const K = (k) => 'll:' + k;
+  return {
+    async get(k) { try { const v = await call(['GET', K(k)]); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+    async set(k, v) { await call(['SET', K(k), JSON.stringify(v)]); },
+    async list(prefix) {
+      const out = []; let cur = '0';
+      do { const [next, keys] = await call(['SCAN', cur, 'MATCH', K(prefix) + '*', 'COUNT', '500']); cur = next; keys.forEach((x) => out.push(x.slice(3))); } while (cur !== '0' && out.length < 5000);
+      return out;
+    },
+  };
+}
+
+export class NoStoreError extends Error {}
 let cached = null;
 export async function archive() {
   if (cached) return cached;
+  const rUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const rTok = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
   if (process.env.LL_DEV_STORE) cached = fileStore(process.env.LL_DEV_STORE);
-  else {
+  else if (rUrl && rTok) cached = redisStore(rUrl.replace(/\/+$/, ''), rTok);
+  else if (!process.env.VERCEL) {
     const { getStore } = await import('@netlify/blobs');
     cached = blobStore(getStore({ name: 'ledgerline-arsip', consistency: 'strong' }));
+  } else {
+    throw new NoStoreError('Penyimpanan arsip belum diatur. Di Vercel, hubungkan Upstash Redis (gratis) lewat Storage → Marketplace, lalu deploy ulang.');
   }
   return cached;
 }

@@ -293,7 +293,7 @@ async function fillFund(a) {
   let f = FUND[sym];
   if (!f) {
     try {
-      const r = await fetch('/.netlify/functions/market?type=fund&sym=' + encodeURIComponent(sym));
+      const r = await fetch('/api/market?type=fund&sym=' + encodeURIComponent(sym));
       if (!r.ok) throw new Error(r.status);
       f = FUND[sym] = (await r.json()).item;
     } catch (e) { f = FUND[sym] = { err: true }; }

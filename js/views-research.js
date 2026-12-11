@@ -945,7 +945,7 @@ function fillNews() {
   $('#n-count').textContent = `${l.length} dari ${NEWS.items.length} berita`;
   $('#n-list').innerHTML =
     NEWS.loading && !NEWS.items.length ? '<p class="sub">Memuat berita saham IDX &amp; kripto…</p>' :
-    NEWS.err && !NEWS.items.length ? '<p class="sub">Feed berita memakai Netlify Function (<code>/.netlify/functions/news</code>). Jalankan server lokal atau deploy ke Netlify untuk memuat berita live.</p>' :
+    NEWS.err && !NEWS.items.length ? '<p class="sub">Feed berita memakai fungsi server (<code>/.netlify/functions/news</code>). Jalankan server lokal atau deploy ke Netlify untuk memuat berita live.</p>' :
     l.length ? l.map((x) => {
       const sCls = x.st === 'Positif' ? 'bull' : x.st === 'Negatif' ? 'bear' : '';
       return `<a class="nw" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">

@@ -935,7 +935,7 @@ function renderTentang() {
       <div class="sh"><h3>Arsitektur &amp; Sumber Data</h3></div>
       <ul class="plain">
         <li><b>Tanpa Framework &amp; Library Grafik:</b> Seluruh grafik garis, candlestick, overlay Fibonacci, marker berita, donut, dan treemap squarified dibangun dengan SVG murni.</li>
-        <li><b>Saham IDX &amp; Makro:</b> Endpoint publik Yahoo Finance via Netlify Function (<code>/.netlify/functions/market</code>) dengan cache CDN 5 menit.</li>
+        <li><b>Saham IDX &amp; Makro:</b> Endpoint publik Yahoo Finance via fungsi server (<code>/.netlify/functions/market</code>) dengan cache CDN 5 menit.</li>
         <li><b>Kripto &amp; Emas:</b> Binance REST + WebSocket real-time dan Order Book langsung; kurs via ExchangeRate-API.</li>
         <li><b>Berita &amp; Sentimen:</b> RSS CNBC Indonesia, Antara Bursa, Detik Finance, Sindonews Ekbis, Cointelegraph, Decrypt, dan CoinDesk via <code>/.netlify/functions/news</code>.</li>
         <li><b>Pintasan Keyboard:</b> <kbd>Ctrl+K</kbd> / <kbd>/</kbd> cari cepat · <kbd>1–9</kbd> <kbd>0</kbd> pindah menu · <kbd>C</kbd> tukar IDR/USD · <kbd>T</kbd> ganti tema · <kbd>L</kbd> jeda/lanjut live.</li>

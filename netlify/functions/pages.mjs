@@ -1,6 +1,6 @@
 // Halaman artikel yang dirender di server (bisa dibaca Google):
 //   /catatan, /catatan/YYYY-MM-DD, /analisis, /analisis/kode, /analisis/kode/YYYY-MM-DD, /sitemap.xml
-import { archive } from '../lib/store.mjs';
+import { archive, NoStoreError } from '../lib/store.mjs';
 import { publish, readIndex, tglID, hariID, TOPICS, topicBySlug, slugOfTag, fmtFund } from '../lib/report.mjs';
 import { getFund } from '../lib/enrich.mjs';
 import { writeWithAI, aiEnabled } from '../lib/ai.mjs';
@@ -149,6 +149,15 @@ async function ensureFresh(context) {
 }
 
 export default async (req, context) => {
+  try { return await handle(req, context); }
+  catch (e) {
+    const url = new URL(req.url);
+    const msg = e instanceof NoStoreError ? e.message : 'Halaman arsip sedang bermasalah. Coba beberapa saat lagi.';
+    return html(503, layout({ origin: url.origin, path: url.pathname, title: 'Arsip belum aktif', desc: msg, body: `<article><h1>Arsip artikel belum aktif</h1><p class="lead">${esc(msg)}</p><p class="cta"><a class="btn" href="/">Buka terminal</a></p></article>` }), 30);
+  }
+};
+
+async function handle(req, context) {
   const url = new URL(req.url);
   const origin = url.origin;
   const parts = url.pathname.replace(/\/+$/, '').split('/').filter(Boolean);
@@ -258,6 +267,6 @@ ${Object.entries(bySec).sort().map(([k, l]) => `<h2>${esc(k)}</h2><table class="
     }), a.final ? 86400 : 600);
   }
   return notFound('Halaman tidak ditemukan');
-};
+}
 
 export const config = { path: ['/catatan', '/catatan/*', '/analisis', '/analisis/*', '/topik', '/topik/*', '/sitemap.xml', '/robots.txt'] };

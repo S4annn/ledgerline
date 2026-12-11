@@ -855,7 +855,7 @@ async function pollCryptoPrices() {
 async function loadIDX() {
   NET.idx = 'conn'; syncSrc();
   try {
-    const r = await fetch('/.netlify/functions/market?type=idx');
+    const r = await fetch('/api/market?type=idx');
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
     if (!j.items || !j.items.length) throw new Error('empty');
@@ -875,7 +875,7 @@ async function loadStockOnDemand(sym) {
   if (A[clean] && A[clean].loaded) return A[clean];
   toast('Memuat data ' + clean + '.JK…');
   try {
-    const r = await fetch('/.netlify/functions/market?type=stock&sym=' + encodeURIComponent(clean));
+    const r = await fetch('/api/market?type=stock&sym=' + encodeURIComponent(clean));
     if (!r.ok) throw new Error('Kode tidak ditemukan');
     const j = await r.json();
     if (!j.item) throw new Error('Data kosong');
@@ -893,7 +893,7 @@ async function loadStockOnDemand(sym) {
 async function loadGlobal() {
   NET.global = 'conn';
   try {
-    const r = await fetch('/.netlify/functions/market?type=global');
+    const r = await fetch('/api/market?type=global');
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
     if (!j.items || !j.items.length) throw new Error('empty');
@@ -914,7 +914,7 @@ async function loadYahooOnDemand(sym, mkt) {
   if (hit) return hit;
   toast('Memuat ' + s + '…');
   try {
-    const r = await fetch('/.netlify/functions/market?type=stock&sym=' + encodeURIComponent(s) + (mkt ? '&mkt=' + mkt : ''));
+    const r = await fetch('/api/market?type=stock&sym=' + encodeURIComponent(s) + (mkt ? '&mkt=' + mkt : ''));
     if (!r.ok) throw new Error('tidak ditemukan');
     const j = await r.json();
     if (!j.item) throw new Error('data kosong');
@@ -970,14 +970,14 @@ async function loadBinanceDirectory(force) {
 }
 async function loadIdxDirectory() {
   if (DIR.idx) return DIR.idx;
-  const r = await fetch('/.netlify/functions/market?type=idxlist');
+  const r = await fetch('/api/market?type=idxlist');
   if (!r.ok) { DIR.idxErr = true; throw new Error('daftar IDX tidak tersedia'); }
   const j = await r.json();
   DIR.idx = j.items || [];
   return DIR.idx;
 }
 async function searchYahoo(q) {
-  const r = await fetch('/.netlify/functions/market?type=search&q=' + encodeURIComponent(q));
+  const r = await fetch('/api/market?type=search&q=' + encodeURIComponent(q));
   if (!r.ok) throw new Error('pencarian gagal');
   return (await r.json()).items || [];
 }
@@ -985,7 +985,7 @@ async function searchYahoo(q) {
 async function loadMacro() {
   NET.macro = 'conn';
   try {
-    const r = await fetch('/.netlify/functions/market?type=macro');
+    const r = await fetch('/api/market?type=macro');
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
     if (!j.items || !j.items.length) throw new Error('empty');
@@ -1036,7 +1036,7 @@ async function loadNews(force) {
   NEWS.loading = true;
   if (LL.onDataUpdate) LL.onDataUpdate('news-start');
   try {
-    const r = await fetch('/.netlify/functions/news');
+    const r = await fetch('/api/news');
     if (!r.ok) throw 0;
     const j = await r.json();
     if (!j.items || !j.items.length) throw 0;
@@ -1068,7 +1068,7 @@ function mergeNewsArchive(fresh) {
 
 async function loadFng() {
   try {
-    const r = await fetch('/.netlify/functions/news?type=fng');
+    const r = await fetch('/api/news?type=fng');
     if (!r.ok) return;
     const j = await r.json(), d = j.data && j.data[0];
     if (d) { NET.fng = { v: d.v, l: d.l }; if (LL.onDataUpdate) LL.onDataUpdate('fng'); }

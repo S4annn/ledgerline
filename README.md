@@ -60,3 +60,15 @@ PER, PBV, ROE, margin, dividend yield, DER, pertumbuhan, EPS, kapitalisasi, dan 
 ### Topik
 
 Judul berita setiap hari disimpan (`berita/TANGGAL`) dan dikelompokkan ke 17 topik (dividen, buyback, right issue, stock split, akuisisi, backdoor listing, akumulasi, laba & kinerja, IPO, suspensi & ARB, delisting, RUPS, ekspansi, obligasi & sukuk, regulasi, makro & BI, ETF & institusi) di `/topik/nama-topik`, lengkap dengan emiten yang paling sering disebut.
+
+## Deploy ke Vercel
+
+Ledgerline jalan di Vercel maupun Netlify. Aplikasi memanggil fungsi server lewat `/api/...`. Di Vercel alamat itu dilayani file di folder `api/`, dan di Netlify dialihkan ke `netlify/functions` lewat `netlify.toml`.
+
+1. Di [vercel.com](https://vercel.com) pilih **Add New → Project → Import** repo `ledgerline`. Framework Preset: **Other**, Build Command dan Output Directory dikosongkan.
+2. **Arsip artikel** (`/catatan`, `/analisis`, `/topik`) butuh penyimpanan. Di proyek Vercel buka **Storage → Marketplace → Upstash (Redis)**, buat database gratis, lalu hubungkan ke proyek. Env `KV_REST_API_URL` dan `KV_REST_API_TOKEN` (atau `UPSTASH_REDIS_REST_URL` dan `UPSTASH_REDIS_REST_TOKEN`) terisi otomatis. Tanpa ini, terminal tetap jalan, tapi halaman arsip menampilkan pesan "Arsip belum aktif".
+3. (Opsional) Tambahkan `GROQ_API_KEY` / `GEMINI_API_KEY` di **Settings → Environment Variables**, dan `CRON_SECRET` (teks acak) untuk mengamankan cron.
+4. Deploy ulang setelah mengubah env.
+
+Cron Vercel paket Hobby hanya boleh sekali sehari, jadi `vercel.json` menjalankan `/api/cron` pukul 16:30 WIB hari bursa untuk menerbitkan artikel sekaligus melengkapi fundamental dan tulisan AI sebanyak waktu yang tersedia (60 detik). Artikel yang belum lengkap otomatis dilengkapi saat halamannya dibuka.
+
